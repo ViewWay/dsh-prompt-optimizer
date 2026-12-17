@@ -77,7 +77,7 @@ async function withAdapter(script: readonly StreamChunk[], config: Config = CONF
   const adapter = new RecordingAdapter(script)
   ctx.llm.registerAdapter(['current-route'], adapter)
   await ctx.plugin(PromptOptimizer, config)
-  const session = await createSession(ctx,SessionId('optimize-call'))
+  const session = await createSession(ctx, SessionId('optimize-call'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',
@@ -92,7 +92,7 @@ describe('PromptOptimizer.optimize', () => {
     onTestFinished(() => ctx.fiber.dispose())
     await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
-    const session = await createSession(ctx,SessionId('optimize-logged'))
+    const session = await createSession(ctx, SessionId('optimize-logged'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -285,7 +285,7 @@ describe('PromptOptimizer.optimize', () => {
     const adapter = new RecordingAdapter(envelope('rewritten', []))
     ctx.llm.registerAdapter(['explicit-route'], adapter)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, provider: 'explicit-route', model: 'explicit-model' })
-    const session = await createSession(ctx,SessionId('optimize-explicit'))
+    const session = await createSession(ctx, SessionId('optimize-explicit'))
 
     const result = await ctx.promptOptimizer.optimize(
       { sessionId: session.id, text: 'draft' },
@@ -344,7 +344,7 @@ describe('PromptOptimizer.optimize', () => {
     await ctx.plugin(LlmRuntime)
     ctx.llm.registerAdapter(['current-route'], new RecordingAdapter(envelope('rewritten', [])))
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = await createSession(ctx,SessionId('optimize-unrouted'))
+    const session = await createSession(ctx, SessionId('optimize-unrouted'))
 
     await expect(ctx.promptOptimizer.optimize(
       { sessionId: session.id, text: 'draft' }, new AbortController().signal,
@@ -362,7 +362,7 @@ describe('PromptOptimizer.optimize', () => {
       currentSelection: () => ({ provider: 'default-route', model: 'default-model' }),
     } as never)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = await createSession(ctx,SessionId('optimize-default-route'))
+    const session = await createSession(ctx, SessionId('optimize-default-route'))
 
     const defaulted = await ctx.promptOptimizer.optimize(
       { sessionId: session.id, text: 'draft' }, new AbortController().signal,
@@ -392,10 +392,12 @@ describe('PromptOptimizer.optimize', () => {
       pending: { provider: string; model: string } | null
     } = { lastUsed: null, pending: { provider: 'picker-route', model: 'picker-model' } }
     ctx.provide('sessionProjections', {
-      stateOf: (_session: unknown, key: string) => (key === 'modelSelection' ? projectionState : undefined),
+      getProjections: (_session: unknown, keys: readonly string[]) => ({
+        values: keys.includes('modelSelection') ? { modelSelection: { next: projectionState.pending ?? projectionState.lastUsed } } : {},
+      }),
     } as never)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = await createSession(ctx,SessionId('optimize-picker-route'))
+    const session = await createSession(ctx, SessionId('optimize-picker-route'))
 
     const picked = await ctx.promptOptimizer.optimize(
       { sessionId: session.id, text: 'draft' }, new AbortController().signal,
@@ -429,7 +431,7 @@ describe('PromptOptimizer.optimize', () => {
       currentSelection: () => ({ provider: 'unregistered-route', model: 'unregistered-model' }),
     } as never)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = await createSession(ctx,SessionId('optimize-no-adapter'))
+    const session = await createSession(ctx, SessionId('optimize-no-adapter'))
 
     await expect(ctx.promptOptimizer.optimize(
       { sessionId: session.id, text: 'draft' }, new AbortController().signal,
@@ -520,7 +522,7 @@ async function withSequencedAdapter(scripts: readonly (readonly StreamChunk[])[]
   const adapter = new SequencedAdapter(scripts)
   ctx.llm.registerAdapter(['current-route'], adapter)
   await ctx.plugin(PromptOptimizer, CONFIG)
-  const session = await createSession(ctx,SessionId('optimize-rounds'))
+  const session = await createSession(ctx, SessionId('optimize-rounds'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',
@@ -605,7 +607,7 @@ async function withShell(exitCode: number | null, stdout: string, stderr = '', t
   ctx.provide('shell', shell as never)
   ctx.provide('workingDirectory', { get: () => '/tmp/workspace' } as never)
   await ctx.plugin(PromptOptimizer, CONFIG)
-  const session = await createSession(ctx,SessionId('verify-check'))
+  const session = await createSession(ctx, SessionId('verify-check'))
   return { ctx, sessionId: session.id, shell }
 }
 
@@ -692,7 +694,7 @@ describe('PromptOptimizer.verify', () => {
     await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = await createSession(ctx,SessionId('verify-shellless'))
+    const session = await createSession(ctx, SessionId('verify-shellless'))
 
     await expect(ctx.promptOptimizer.verify(
       { sessionId: session.id, criterion: 'c', command: 'ls' }, new AbortController().signal,
@@ -750,7 +752,7 @@ describe('PromptOptimizer prompt library', () => {
       }),
     } as never)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = await createSession(ctx,SessionId('library-session'))
+    const session = await createSession(ctx, SessionId('library-session'))
     return { ctx, table, sessionId: session.id }
   }
 
@@ -775,7 +777,7 @@ describe('PromptOptimizer prompt library', () => {
     await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = await createSession(ctx,SessionId('library-less'))
+    const session = await createSession(ctx, SessionId('library-less'))
 
     await expect(ctx.promptOptimizer.savePrompt(
       { sessionId: session.id, title: 't', text: 'x' }, new AbortController().signal,
@@ -888,7 +890,7 @@ async function withRoles(files: readonly RoleFile[]): Promise<{
   ctx.llm.registerAdapter(['current-route'], adapter)
   ctx.provide('fs', fakeFs(files) as never)
   await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles' })
-  const session = await createSession(ctx,SessionId('role-session'))
+  const session = await createSession(ctx, SessionId('role-session'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',
@@ -926,7 +928,7 @@ describe('PromptOptimizer role styling', () => {
     ctx.llm.registerAdapter(['current-route'], adapter)
     ctx.provide('fs', fakeFs([{ name: 'qa-engineer.md', text: '# 测试工程师（QA Engineer）\n' }]) as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles' })
-    const session = await createSession(ctx,SessionId('role-system'))
+    const session = await createSession(ctx, SessionId('role-system'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -961,7 +963,7 @@ describe('PromptOptimizer role styling', () => {
     ctx.llm.registerAdapter(['current-route'], adapter)
     ctx.provide('fs', fakeFs([{ name: 'imp-code-reviewer.md', text: REVIEWER_TEXT }]) as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles', defaultRole: 'imp-code-reviewer' })
-    const session = await createSession(ctx,SessionId('role-default'))
+    const session = await createSession(ctx, SessionId('role-default'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -987,7 +989,7 @@ describe('PromptOptimizer role styling', () => {
       { name: 'qa-engineer.md', text: '# 测试工程师（QA Engineer）\n' },
     ]) as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles', defaultRole: 'imp-code-reviewer' })
-    const session = await createSession(ctx,SessionId('role-override'))
+    const session = await createSession(ctx, SessionId('role-override'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1010,7 +1012,7 @@ describe('PromptOptimizer role styling', () => {
     ctx.llm.registerAdapter(['current-route'], new SequencedAdapter([]))
     ctx.provide('fs', fakeFs([{ name: 'imp-code-reviewer.md', text: REVIEWER_TEXT }]) as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles', defaultRole: 'imp-gone' })
-    const session = await createSession(ctx,SessionId('role-default-missing'))
+    const session = await createSession(ctx, SessionId('role-default-missing'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1054,7 +1056,7 @@ describe('PromptOptimizer role styling', () => {
       readText: async () => '# 代码审查员（Code Reviewer）\n',
     } as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG })
-    const session = await createSession(ctx,SessionId('bundled-roles'))
+    const session = await createSession(ctx, SessionId('bundled-roles'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1091,11 +1093,15 @@ describe('PromptOptimizer role styling', () => {
       { name: 'oc-mechanical-engineer.md', text: '# 机械工程师\n结构设计与强度校核。' },
     ])
     ctx.provide('sessionProjections', {
-      stateOf: () => ({
-        'next-turn': [{
-          id: 'msg-1', role: 'user', content: [{ type: 'text', text: '排队中的机械结构校核请求' }],
-        }],
-        'next-step': [],
+      getProjections: () => ({
+        values: {
+          inbox: {
+            'next-turn': [{
+              id: 'msg-1', role: 'user', content: [{ type: 'text', text: '排队中的机械结构校核请求' }],
+            }],
+            'next-step': [],
+          },
+        },
       }),
     } as never)
 
@@ -1330,7 +1336,7 @@ describe('PromptOptimizer local metrics', () => {
       }),
     } as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, metrics: true, ...config })
-    const session = await createSession(ctx,SessionId('metrics-session'))
+    const session = await createSession(ctx, SessionId('metrics-session'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1520,7 +1526,7 @@ describe('PromptOptimizer.optimizeCandidates', () => {
       } as never)
     }
     await ctx.plugin(PromptOptimizer, { ...CONFIG, ...(metrics ? { metrics: true } : {}), ...config })
-    const session = await createSession(ctx,SessionId('candidates-session'))
+    const session = await createSession(ctx, SessionId('candidates-session'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1709,7 +1715,7 @@ describe('PromptOptimizer distillation', () => {
     } as never)
     ctx.provide('workingDirectory', { get: () => '/proj/root' } as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, metrics: true, ...config })
-    const session = await createSession(ctx,SessionId('distill-session'))
+    const session = await createSession(ctx, SessionId('distill-session'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1862,7 +1868,7 @@ describe('PromptOptimizer.contextCheck', () => {
       } as never)
     }
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = await createSession(ctx,SessionId('context-session'))
+    const session = await createSession(ctx, SessionId('context-session'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1948,7 +1954,7 @@ describe('PromptOptimizer system-prompt staleness', () => {
       }),
     } as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, metrics: true, ...config })
-    const session = await createSession(ctx,SessionId('stale-session'))
+    const session = await createSession(ctx, SessionId('stale-session'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',

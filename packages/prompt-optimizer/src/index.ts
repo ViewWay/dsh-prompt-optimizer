@@ -734,10 +734,10 @@ function defaultModelRoute(ctx: Context): { provider: string; model: string } | 
 }
 
 /**
- * Read the Session's current model selection through the `modelSelection`
- * projection: `pending` while the composer's pick awaits its next request,
- * else the projection's last-used route. A provider added inside the agent
- * serves optimization as soon as the composer selects it.
+ * Read the Session's current model selection through the wire view of the
+ * `modelSelection` projection: `next` is the composer's pick while it awaits
+ * its next request, else the projection's last-used route. A provider added
+ * inside the agent serves optimization as soon as the composer selects it.
  * @param ctx - runtime context, optionally carrying the projection registry.
  * @param session - live session owning the draft.
  * @returns the selected provider/model pair, or undefined when neither the
@@ -746,14 +746,13 @@ function defaultModelRoute(ctx: Context): { provider: string; model: string } | 
 /** Provider/model pair as recorded by the agent-loop's `modelSelection` projection. */
 interface ModelSelectionRoute { provider: string; model: string }
 
-/** State of the agent-loop's `modelSelection` projection (map entry typed outside this tree). */
-interface ModelSelectionProjectionState {
-  pending?: ModelSelectionRoute | null
-  lastUsed?: ModelSelectionRoute | null
+/** Wire view of the agent-loop's `modelSelection` projection (map entry typed outside this tree). */
+interface ModelSelectionProjectionView {
+  next?: ModelSelectionRoute | null
 }
 
-/** State of the agent-loop's `inbox` projection: messages pending per delivery lane. */
-interface InboxProjectionState {
+/** Wire view of the agent-loop's `inbox` projection: messages pending per delivery lane. */
+interface InboxProjectionView {
   'next-turn': readonly { readonly content: readonly ContentBlock[] }[]
   'next-step': readonly { readonly content: readonly ContentBlock[] }[]
 }
@@ -762,15 +761,15 @@ function sessionSelectionRoute(ctx: Context, session: Session | undefined): { pr
   if (session === undefined) return undefined
   const projections = ctx.get('sessionProjections')
   if (projections === undefined) return undefined
-  const state = projections.stateOf(session, 'modelSelection') as ModelSelectionProjectionState | null | undefined
-  const selection = state?.pending ?? state?.lastUsed
+  const view = projections.getProjections(session, ['modelSelection']).values.modelSelection as ModelSelectionProjectionView | undefined
+  const selection = view?.next
   if (selection === undefined || selection === null) return undefined
   return { provider: selection.provider, model: selection.model }
 }
 
 /**
- * Resolve the explicit pair, the Session's current model selection (`pending`
- * pick from the `modelSelection` projection, else its last-used route), the
+ * Resolve the explicit pair, the Session's current model selection (`next`
+ * from the `modelSelection` projection's wire view), the
  * route captured from the Session's last main-loop request header, or the
  * user's saved default model, in that order, so a fresh session can be
  * optimized before its first message and a provider added inside the agent
@@ -1965,7 +1964,7 @@ export default class PromptOptimizer extends Service {
    */
   private inboxText(session: Session | undefined): string {
     if (session === undefined) return ''
-    const inbox = this.ctx.get('sessionProjections')?.stateOf(session, 'inbox') as InboxProjectionState | null | undefined
+    const inbox = this.ctx.get('sessionProjections')?.getProjections(session, ['inbox']).values.inbox as InboxProjectionView | null | undefined
     if (inbox == null) return ''
     return [...inbox['next-turn'], ...inbox['next-step']]
       .flatMap(message => message.content)

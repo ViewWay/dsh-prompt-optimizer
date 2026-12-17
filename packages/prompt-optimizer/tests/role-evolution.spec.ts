@@ -129,7 +129,7 @@ async function withEvolve(
   const fs = writableFs(files)
   ctx.provide('fs', fs.service as never)
   await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles' })
-  const session = await createSession(ctx,SessionId('role-evolve'))
+  const session = await createSession(ctx, SessionId('role-evolve'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',

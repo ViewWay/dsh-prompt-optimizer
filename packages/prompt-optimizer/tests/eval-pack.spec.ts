@@ -67,7 +67,7 @@ async function withEvalPack(judgeFails = false): Promise<{ ctx: Context; session
     }),
   } as never)
   await ctx.plugin(PromptOptimizer, CONFIG)
-  const session = await createSession(ctx,SessionId('eval-session'))
+  const session = await createSession(ctx, SessionId('eval-session'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',

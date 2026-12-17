@@ -118,7 +118,7 @@ async function withEvolutionStorage(scripts: readonly (readonly StreamChunk[])[]
   } as never)
   ctx.provide('workingDirectory', { get: () => '/proj/root' } as never)
   await ctx.plugin(PromptOptimizer, CONFIG)
-  const session = await createSession(ctx,SessionId('evolve-session'))
+  const session = await createSession(ctx, SessionId('evolve-session'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',

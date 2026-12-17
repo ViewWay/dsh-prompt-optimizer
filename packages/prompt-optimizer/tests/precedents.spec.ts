@@ -66,7 +66,7 @@ async function withPrecedents(config: Partial<Config> = {}): Promise<{
     }),
   } as never)
   await ctx.plugin(PromptOptimizer, { ...CONFIG, ...config })
-  const session = await createSession(ctx,SessionId('precedent-session'))
+  const session = await createSession(ctx, SessionId('precedent-session'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',
@@ -161,7 +161,7 @@ describe('precedent injection', () => {
     expect(roundInputs(ctx, sessionId)[0]).toContain('i2c 先例规格')
 
     // A different domain holds no precedent, so its round carries no block.
-    const session2 = await createSession(ctx,SessionId('other-domain'))
+    const session2 = await createSession(ctx, SessionId('other-domain'))
     session2.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -171,7 +171,7 @@ describe('precedent injection', () => {
 
     // A local-small route never carries the block: the tier cannot spare the context.
     ctx.llm.registerAdapter(['ollama'], new FixedAdapter('本地规格'))
-    const session3 = await createSession(ctx,SessionId('local-session'))
+    const session3 = await createSession(ctx, SessionId('local-session'))
     session3.append('request/header', {
       header: { config: { provider: 'ollama', model: 'qwen2.5:7b' } },
       reason: 'initial',

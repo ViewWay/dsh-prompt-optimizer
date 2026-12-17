@@ -60,7 +60,7 @@ async function withGoalMode(): Promise<{ ctx: Context; sessionId: SessionId }> {
   })()
   ctx.llm.registerAdapter(['current-route'], adapter)
   await ctx.plugin(PromptOptimizer, CONFIG)
-  const session = await createSession(ctx,SessionId('goal-session'))
+  const session = await createSession(ctx, SessionId('goal-session'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',

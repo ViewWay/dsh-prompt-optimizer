@@ -116,7 +116,7 @@ async function withFixContext(opt: {
     },
   } as never)
   await ctx.plugin(PromptOptimizer, { ...CONFIG, ...opt.config })
-  const session = await createSession(ctx,SessionId('fix-session'))
+  const session = await createSession(ctx, SessionId('fix-session'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',
