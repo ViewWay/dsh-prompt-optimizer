@@ -1,7 +1,7 @@
 /** Compact composer trigger: starts one optimization round for the draft. */
 import { useEffect, useMemo, useState } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { Button, IconArchiveOutlineRegular, IconCheckOutlineRegular, IconChecklistOutlineRegular, IconQuestionOutlineRegular, IconThinkOutlineRegular, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, IconArchiveOutlineMedium, IconCheckOutlineMedium, IconChecklistOutlineMedium, IconQuestionOutlineMedium, IconThinkOutlineMedium, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
   PromptRoleRecommendation,
@@ -187,7 +187,7 @@ export function OptimizeButton(
             className={css.trigger} size="sm" aria-label={t('contextOpen')} data-testid="open-context"
             onClick={() => { openContext(sessionId) }}
           >
-            <IconCheckOutlineRegular size={18} />
+            <IconCheckOutlineMedium size={20} />
           </Button>
         </Tooltip>
         <Tooltip label={t('libraryOpen')} side="top" portal>
@@ -195,7 +195,7 @@ export function OptimizeButton(
             className={css.trigger} size="sm" aria-label={t('libraryOpen')} data-testid="open-library"
             onClick={() => { openLibrary(sessionId, text => { inputActions.setDraft(text) }) }}
           >
-            <IconArchiveOutlineRegular size={18} />
+            <IconArchiveOutlineMedium size={20} />
           </Button>
         </Tooltip>
         <Tooltip label={t('interview')} side="top" portal>
@@ -203,7 +203,7 @@ export function OptimizeButton(
             className={css.trigger} size="sm" disabled={disabled} aria-label={t('interview')} data-testid="start-interview"
             onClick={() => { interviewWith() }}
           >
-            <IconQuestionOutlineRegular size={18} />
+            <IconQuestionOutlineMedium size={20} />
           </Button>
         </Tooltip>
         <Tooltip label={t('goalInterview')} side="top" portal>
@@ -211,11 +211,11 @@ export function OptimizeButton(
             className={css.trigger} size="sm" disabled={disabled} aria-label={t('goalInterview')} data-testid="start-goal-interview"
             onClick={() => { goalInterviewWith() }}
           >
-            <IconChecklistOutlineRegular size={18} />
+            <IconChecklistOutlineMedium size={20} />
           </Button>
         </Tooltip>
         <Button className={css.trigger} size="sm" disabled={disabled} aria-label={t('optimize')} onClick={() => { startWith() }}>
-          {busy ? <StateDot state="ongoing" /> : <IconThinkOutlineRegular size={18} />}
+          {busy ? <StateDot state="ongoing" /> : <IconThinkOutlineMedium size={20} />}
         </Button>
       </span>
     </Tooltip>

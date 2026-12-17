@@ -1,11 +1,14 @@
-.trigger { width: 28px; padding: 0; flex: none; }
-.triggerAnchor { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+/* 32px circles match the 0.3.0-rc.4 composer controls (attach and send share
+ * the diameter); two classes deep so the Button atom's `.sm` sizing cannot win
+ * on stylesheet order. */
+.triggerAnchor .trigger { width: 32px; height: 32px; padding: 0; flex: none; border-radius: 999px; }
+.triggerAnchor { display: inline-flex; flex: none; align-items: center; gap: 6px; }
 .recommendRow { display: inline-flex; gap: 4px; }
 .recommendChip {
   flex: none;
   height: 28px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--dsw-alias-text-secondary);
   background: var(--dsw-alias-fill-tertiary);
   border: 1px solid var(--dsw-alias-border-subtle);
