@@ -3,10 +3,11 @@ import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import LlmRuntime, { LlmAdapter } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import PromptOptimizer from '../src/index.ts'
 import type { Config } from '../src/index.ts'
 import { EVAL_SAMPLES, selectEvalSamples } from '../src/eval-pack.ts'
+import { createSession, mountSessionStore } from './session-fixture.ts'
 
 const CONFIG: Config = {
   maxInputBytes: 2_000, maxOutputTokens: 512, timeoutMs: 1_000, verifyTimeoutMs: 2_000,
@@ -47,7 +48,7 @@ class EvalAdapter extends LlmAdapter {
 async function withEvalPack(judgeFails = false): Promise<{ ctx: Context; sessionId: SessionId }> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx)
   await ctx.plugin(LlmRuntime)
   ctx.llm.registerAdapter(['current-route'], new EvalAdapter(judgeFails))
   const tables = new Map<string, Map<string, unknown>>()
@@ -66,7 +67,7 @@ async function withEvalPack(judgeFails = false): Promise<{ ctx: Context; session
     }),
   } as never)
   await ctx.plugin(PromptOptimizer, CONFIG)
-  const session = ctx.sessions.create(SessionId('eval-session'))
+  const session = await createSession(ctx,SessionId('eval-session'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',

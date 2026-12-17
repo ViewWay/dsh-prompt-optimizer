@@ -3,9 +3,10 @@ import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import LlmRuntime, { LlmAdapter } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import PromptOptimizer from '../src/index.ts'
 import type { Config } from '../src/index.ts'
+import { createSession, mountSessionStore } from './session-fixture.ts'
 
 /** Adapter serving a queue of raw-text scripts, one per model round. */
 class ScriptedAdapter extends LlmAdapter {
@@ -79,7 +80,7 @@ async function withEvolutionStorage(scripts: readonly (readonly StreamChunk[])[]
 }> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx)
   await ctx.plugin(LlmRuntime)
   ctx.llm.registerAdapter(['current-route'], new ScriptedAdapter(scripts))
   const tables = new Map<string, Map<string, { id: string; createdAt: string; [key: string]: unknown }>>()
@@ -117,7 +118,7 @@ async function withEvolutionStorage(scripts: readonly (readonly StreamChunk[])[]
   } as never)
   ctx.provide('workingDirectory', { get: () => '/proj/root' } as never)
   await ctx.plugin(PromptOptimizer, CONFIG)
-  const session = ctx.sessions.create(SessionId('evolve-session'))
+  const session = await createSession(ctx,SessionId('evolve-session'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',

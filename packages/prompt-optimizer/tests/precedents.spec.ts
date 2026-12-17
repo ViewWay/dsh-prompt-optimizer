@@ -3,10 +3,12 @@ import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import LlmRuntime, { LlmAdapter } from '@deepseek-ai/dsh-llm'
 import type { StreamChunk } from '@deepseek-ai/dsh-llm'
-import SessionStore, { pluginRecordOf, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { pluginRecordOf } from '@deepseek-ai/dsh-session-store'
 import PromptOptimizer from '../src/index.ts'
 import type { Config, PromptOptimizerLlmRequestEventData } from '../src/index.ts'
 import { OPTIMIZED_MARKER, CHANGES_MARKER, AC_MARKER } from '../src/meta-prompt.ts'
+import { createSession, mountSessionStore } from './session-fixture.ts'
 
 const CONFIG: Config = {
   maxInputBytes: 2_000, maxOutputTokens: 64, timeoutMs: 1_000, verifyTimeoutMs: 2_000,
@@ -44,7 +46,7 @@ async function withPrecedents(config: Partial<Config> = {}): Promise<{
 }> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx)
   await ctx.plugin(LlmRuntime)
   ctx.llm.registerAdapter(['current-route'], new FixedAdapter('优化后'))
   const precedents = new Map<string, { id: string; createdAt: string; domain: string; text: string; judgeTotal?: number }>()
@@ -64,7 +66,7 @@ async function withPrecedents(config: Partial<Config> = {}): Promise<{
     }),
   } as never)
   await ctx.plugin(PromptOptimizer, { ...CONFIG, ...config })
-  const session = ctx.sessions.create(SessionId('precedent-session'))
+  const session = await createSession(ctx,SessionId('precedent-session'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',
@@ -159,7 +161,7 @@ describe('precedent injection', () => {
     expect(roundInputs(ctx, sessionId)[0]).toContain('i2c 先例规格')
 
     // A different domain holds no precedent, so its round carries no block.
-    const session2 = ctx.sessions.create(SessionId('other-domain'))
+    const session2 = await createSession(ctx,SessionId('other-domain'))
     session2.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -169,7 +171,7 @@ describe('precedent injection', () => {
 
     // A local-small route never carries the block: the tier cannot spare the context.
     ctx.llm.registerAdapter(['ollama'], new FixedAdapter('本地规格'))
-    const session3 = ctx.sessions.create(SessionId('local-session'))
+    const session3 = await createSession(ctx,SessionId('local-session'))
     session3.append('request/header', {
       header: { config: { provider: 'ollama', model: 'qwen2.5:7b' } },
       reason: 'initial',

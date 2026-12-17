@@ -3,9 +3,11 @@ import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import LlmRuntime, { LlmAdapter } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@deepseek-ai/dsh-llm'
-import SessionStore, { pluginRecordOf, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { pluginRecordOf } from '@deepseek-ai/dsh-session-store'
 import PromptOptimizer from '../src/index.ts'
 import type { Config } from '../src/index.ts'
+import { createSession, mountSessionStore } from './session-fixture.ts'
 
 /** Adapter serving a queue of raw-text scripts, one per model round. */
 class ScriptedAdapter extends LlmAdapter {
@@ -60,7 +62,7 @@ async function withFixContext(opt: {
 }> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx)
   await ctx.plugin(LlmRuntime)
   ctx.llm.registerAdapter(['current-route'], new ScriptedAdapter(opt.scripts ?? []))
   const skills = opt.skills ?? []
@@ -114,7 +116,7 @@ async function withFixContext(opt: {
     },
   } as never)
   await ctx.plugin(PromptOptimizer, { ...CONFIG, ...opt.config })
-  const session = ctx.sessions.create(SessionId('fix-session'))
+  const session = await createSession(ctx,SessionId('fix-session'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',

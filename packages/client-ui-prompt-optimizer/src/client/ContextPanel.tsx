@@ -1,7 +1,7 @@
 /** Composer takeover: one deterministic context checkup — system-prompt sizing, skill sizing, findings, repairs. */
 import { useEffect, useState } from 'react'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PromptContextCheckResult, PromptContextFinding, PromptContextFixResult, PromptEvalRunResult } from '@yimiliya/dsh-prompt-optimizer/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PromptContextPreview } from './optimization.ts'

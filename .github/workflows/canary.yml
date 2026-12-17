@@ -3,7 +3,7 @@ name: Canary
 # Weekly probe of harness compatibility: run the full gate against the newest
 # published @deepseek-ai/dsh release so a harness breakage surfaces as an issue
 # here instead of as a failed plugin install. The engines.dsh range
-# (docs/compatibility.md) keeps installs working across the 0.2.x line; this
+# (docs/compatibility.md) keeps installs working across the 0.3.x line; this
 # workflow is what detects a release that actually breaks us.
 on:
   schedule:

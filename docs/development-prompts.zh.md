@@ -2,7 +2,7 @@
 
 把本插件家族已实现的功能沉淀为可直接投喂给 agent 的任务提示词。用法：在仓库根目录打开一个 agent 会话（dsh / ZCode / Claude Code 等），整段复制下面某个提示词块作为任务输入。每个提示词自包含：背景、目标、约束、验收标准，不依赖会话上下文。
 
-仓库速览（所有提示词共享的事实）：四个包 —— `packages/prompt-optimizer`（Host 服务，核心在 `src/index.ts` / `src/meta-prompt.ts` / `src/skills.ts` / `src/recommend.ts`）、`packages/api-prompt-optimizer`（Typert Remote，`tsc -b` 构建）、`packages/client-ui-prompt-optimizer`（浏览器 UI，`src/client/`，`tools/tsdown.client.ts` 预设出闭包工件）、`packages/bundle`（`cordis.patch.yml` 一键叠加）。版本基线：`@deepseek-ai/dsh-*` `0.2.2-rc.5`、`@deepseek-ai/cordis` `4.1.0`、`zod` 精确 `4.6.7`；运行时兼容走各包 `engines.dsh`（`>=0.2.2-rc.5 <0.3.0`，0.2.x 全线免发版，周度金丝雀 workflow 失败自动开 issue）。门禁：`pnpm run check`（lint + typecheck + build + test；client 测试需 `DSH_HARNESS_ROOT` 指向 harness 检出）。
+仓库速览（所有提示词共享的事实）：四个包 —— `packages/prompt-optimizer`（Host 服务，核心在 `src/index.ts` / `src/meta-prompt.ts` / `src/skills.ts` / `src/recommend.ts`）、`packages/api-prompt-optimizer`（Typert Remote，`tsc -b` 构建）、`packages/client-ui-prompt-optimizer`（浏览器 UI，`src/client/`，`tools/tsdown.client.ts` 预设出闭包工件）、`packages/bundle`（`cordis.patch.yml` 一键叠加）。版本基线：`@deepseek-ai/dsh-*` `0.3.0-rc.4`、`@deepseek-ai/cordis` `4.2.1`、`zod` 精确 `4.6.7`；运行时兼容走各包 `engines.dsh`（`>=0.3.0-rc.4 <0.4.0-0`，0.3.x 全线免发版，周度金丝雀 workflow 失败自动开 issue）。门禁：`pnpm run check`（lint + typecheck + build + test；client 测试需 `DSH_HARNESS_ROOT` 指向 harness 检出）。
 
 ---
 
@@ -102,7 +102,7 @@
 任务：巩固队列条目入口的宿主兼容层；本次目标是把降级 warn 升级为一次性用户可见提示，避免问题只沉在日志里。
 
 背景：
-- 现状：宿主插槽 conversation.input.dock.queue.item 截至 0.2.2-rc.5 未随任何 npm 版本发布（rc.2 后曾短暂进入 harness 源码树、rc.3 前被移除）。src/client/mount.ts 里注册包在 try/catch 中，slot 名与注册对象以 as never 降级（旧宿主抛错→catch→ctx.logger.warn，入口静默隐藏）；src/client/QueueItemOptimizeEntry.tsx 的 Props 用本地结构声明（QueueItemEntryItem 等），不依赖未发布插槽的 PropsRuntime 查询；插件对纯文本队列项渲染入口，点击 startQueued(sessionId, itemId, text)，面板顶部仍可换角色重跑。
+- 现状：宿主插槽 conversation.input.dock.queue.item 截至 0.3.0-rc.4 未随任何 npm 版本发布（rc.2 后曾短暂进入 harness 源码树、rc.3 前被移除）。src/client/mount.ts 里注册包在 try/catch 中，slot 名与注册对象以 as never 降级（旧宿主抛错→catch→ctx.logger.warn，入口静默隐藏）；src/client/QueueItemOptimizeEntry.tsx 的 Props 用本地结构声明（QueueItemEntryItem 等），不依赖未发布插槽的 PropsRuntime 查询；插件对纯文本队列项渲染入口，点击 startQueued(sessionId, itemId, text)，面板顶部仍可换角色重跑。
 
 要求：
 1. catch 分支在 logger.warn 之外，用客户端既有提示原语（查 @deepseek-ai/dsh-client-ui-primitives 可用的 toast/notice；若无则保持仅日志并在设置页顶部加一行常驻提示条）告知「当前宿主版本不支持队列条目入口」。

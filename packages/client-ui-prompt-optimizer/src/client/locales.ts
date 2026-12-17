@@ -1,5 +1,5 @@
 /** Locale-owned copy for the experimental prompt optimizer. */
-import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 /** Dictionary namespace for the optimize trigger and preview panel. */
 export const NS = 'prompt-optimizer'
 
@@ -304,7 +304,7 @@ export const en: Record<PromptOptimizerKey, string> = {
   settingsSaving: 'Saving…',
 }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Experimental draft-optimization trigger and preview panel. */
     'prompt-optimizer': PromptOptimizerKey

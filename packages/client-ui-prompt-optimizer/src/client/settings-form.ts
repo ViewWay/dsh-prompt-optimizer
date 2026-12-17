@@ -1,6 +1,6 @@
 /** Staged default-role preference using the shared Plugins form model. */
 import { SettingsFormModel, settingsTextField, type SettingsFieldState,
-  type SettingsFormActions, type SettingsFormScope, type SettingsFormShell } from '@deepseek-ai/dsh-client-ui-primitives'
+  type SettingsFormActions, type SettingsFormScope, type SettingsFormShell } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { PromptOptimizerSettings } from '@yimiliya/dsh-prompt-optimizer/types'
 

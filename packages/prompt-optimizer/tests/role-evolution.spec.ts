@@ -3,10 +3,12 @@ import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import LlmRuntime, { LlmAdapter } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@deepseek-ai/dsh-llm'
-import SessionStore, { pluginRecordOf, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
+import { pluginRecordOf } from '@deepseek-ai/dsh-session-store'
 import PromptOptimizer from '../src/index.ts'
 import type { Config, PromptOptimizerRoleEvolvedEventData } from '../src/index.ts'
+import { createSession, mountSessionStore } from './session-fixture.ts'
 
 const CONFIG: Config = {
   maxInputBytes: 1_000, maxOutputTokens: 64, timeoutMs: 1_000, verifyTimeoutMs: 2_000,
@@ -120,14 +122,14 @@ async function withEvolve(
 }> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx)
   await ctx.plugin(LlmRuntime)
   const adapter = new SequencedAdapter([script])
   ctx.llm.registerAdapter(['current-route'], adapter)
   const fs = writableFs(files)
   ctx.provide('fs', fs.service as never)
   await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles' })
-  const session = ctx.sessions.create(SessionId('role-evolve'))
+  const session = await createSession(ctx,SessionId('role-evolve'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',

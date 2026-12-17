@@ -4,11 +4,13 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 import LlmRuntime, { LlmAdapter } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@deepseek-ai/dsh-llm'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
-import SessionStore, { pluginRecordOf, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
+import { pluginRecordOf } from '@deepseek-ai/dsh-session-store'
 import PromptOptimizer from '../src/index.ts'
 import { OPTIMIZED_MARKER, CHANGES_MARKER, AC_MARKER } from '../src/meta-prompt.ts'
 import type { Config, PromptOptimizerLlmRequestEventData, PromptOptimizerVerifyEventData } from '../src/index.ts'
+import { createSession, mountSessionStore } from './session-fixture.ts'
 
 class RecordingAdapter extends LlmAdapter {
   readonly requests: GenerateOptions[] = []
@@ -70,12 +72,12 @@ async function withAdapter(script: readonly StreamChunk[], config: Config = CONF
 }> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx)
   await ctx.plugin(LlmRuntime)
   const adapter = new RecordingAdapter(script)
   ctx.llm.registerAdapter(['current-route'], adapter)
   await ctx.plugin(PromptOptimizer, config)
-  const session = ctx.sessions.create(SessionId('optimize-call'))
+  const session = await createSession(ctx,SessionId('optimize-call'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',
@@ -88,9 +90,9 @@ describe('PromptOptimizer.optimize', () => {
     let requestWasLoggedAtDispatch = false
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
-    const session = ctx.sessions.create(SessionId('optimize-logged'))
+    const session = await createSession(ctx,SessionId('optimize-logged'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -278,12 +280,12 @@ describe('PromptOptimizer.optimize', () => {
   it('prefers the paired explicit route over the session route', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     const adapter = new RecordingAdapter(envelope('rewritten', []))
     ctx.llm.registerAdapter(['explicit-route'], adapter)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, provider: 'explicit-route', model: 'explicit-model' })
-    const session = ctx.sessions.create(SessionId('optimize-explicit'))
+    const session = await createSession(ctx,SessionId('optimize-explicit'))
 
     const result = await ctx.promptOptimizer.optimize(
       { sessionId: session.id, text: 'draft' },
@@ -297,7 +299,7 @@ describe('PromptOptimizer.optimize', () => {
   it('rejects a half-configured explicit route at mount', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     await expect(ctx.plugin(PromptOptimizer, { ...CONFIG, provider: 'only-provider' }))
       .rejects.toThrow(/provider and model must be supplied together/)
@@ -338,11 +340,11 @@ describe('PromptOptimizer.optimize', () => {
   it('rejects a session without any logged route when no default model exists', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     ctx.llm.registerAdapter(['current-route'], new RecordingAdapter(envelope('rewritten', [])))
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = ctx.sessions.create(SessionId('optimize-unrouted'))
+    const session = await createSession(ctx,SessionId('optimize-unrouted'))
 
     await expect(ctx.promptOptimizer.optimize(
       { sessionId: session.id, text: 'draft' }, new AbortController().signal,
@@ -352,7 +354,7 @@ describe('PromptOptimizer.optimize', () => {
   it('falls back to the saved default model before any logged route, then prefers a logged route', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     const adapter = new RecordingAdapter(envelope('rewritten', []))
     ctx.llm.registerAdapter(['default-route', 'current-route'], adapter)
@@ -360,7 +362,7 @@ describe('PromptOptimizer.optimize', () => {
       currentSelection: () => ({ provider: 'default-route', model: 'default-model' }),
     } as never)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = ctx.sessions.create(SessionId('optimize-default-route'))
+    const session = await createSession(ctx,SessionId('optimize-default-route'))
 
     const defaulted = await ctx.promptOptimizer.optimize(
       { sessionId: session.id, text: 'draft' }, new AbortController().signal,
@@ -381,7 +383,7 @@ describe('PromptOptimizer.optimize', () => {
   it("uses the Session's current model selection before any logged request, covering agent-added providers", async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     const adapter = new RecordingAdapter(envelope('rewritten', []))
     ctx.llm.registerAdapter(['picker-route', 'current-route'], adapter)
@@ -393,7 +395,7 @@ describe('PromptOptimizer.optimize', () => {
       stateOf: (_session: unknown, key: string) => (key === 'modelSelection' ? projectionState : undefined),
     } as never)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = ctx.sessions.create(SessionId('optimize-picker-route'))
+    const session = await createSession(ctx,SessionId('optimize-picker-route'))
 
     const picked = await ctx.promptOptimizer.optimize(
       { sessionId: session.id, text: 'draft' }, new AbortController().signal,
@@ -420,14 +422,14 @@ describe('PromptOptimizer.optimize', () => {
   it('classifies an unregistered default-model provider as a typed adapter failure', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     ctx.llm.registerAdapter(['registered-route'], new RecordingAdapter(envelope('rewritten', [])))
     ctx.provide('agentDefaultModel', {
       currentSelection: () => ({ provider: 'unregistered-route', model: 'unregistered-model' }),
     } as never)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = ctx.sessions.create(SessionId('optimize-no-adapter'))
+    const session = await createSession(ctx,SessionId('optimize-no-adapter'))
 
     await expect(ctx.promptOptimizer.optimize(
       { sessionId: session.id, text: 'draft' }, new AbortController().signal,
@@ -513,12 +515,12 @@ async function withSequencedAdapter(scripts: readonly (readonly StreamChunk[])[]
 }> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx)
   await ctx.plugin(LlmRuntime)
   const adapter = new SequencedAdapter(scripts)
   ctx.llm.registerAdapter(['current-route'], adapter)
   await ctx.plugin(PromptOptimizer, CONFIG)
-  const session = ctx.sessions.create(SessionId('optimize-rounds'))
+  const session = await createSession(ctx,SessionId('optimize-rounds'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',
@@ -597,13 +599,13 @@ async function withShell(exitCode: number | null, stdout: string, stderr = '', t
 }> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx)
   await ctx.plugin(LlmRuntime)
   const shell = shellStub(exitCode, stdout, stderr, timedOut)
   ctx.provide('shell', shell as never)
   ctx.provide('workingDirectory', { get: () => '/tmp/workspace' } as never)
   await ctx.plugin(PromptOptimizer, CONFIG)
-  const session = ctx.sessions.create(SessionId('verify-check'))
+  const session = await createSession(ctx,SessionId('verify-check'))
   return { ctx, sessionId: session.id, shell }
 }
 
@@ -687,10 +689,10 @@ describe('PromptOptimizer.verify', () => {
   it('fails typed without a composed shell executor', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = ctx.sessions.create(SessionId('verify-shellless'))
+    const session = await createSession(ctx,SessionId('verify-shellless'))
 
     await expect(ctx.promptOptimizer.verify(
       { sessionId: session.id, criterion: 'c', command: 'ls' }, new AbortController().signal,
@@ -735,7 +737,7 @@ describe('PromptOptimizer prompt library', () => {
     const table: Map<string, LibraryRow> = initial ?? new Map<string, LibraryRow>()
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     ctx.provide('storageDomain', {
       open: async () => ({
@@ -748,7 +750,7 @@ describe('PromptOptimizer prompt library', () => {
       }),
     } as never)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = ctx.sessions.create(SessionId('library-session'))
+    const session = await createSession(ctx,SessionId('library-session'))
     return { ctx, table, sessionId: session.id }
   }
 
@@ -770,10 +772,10 @@ describe('PromptOptimizer prompt library', () => {
   it('fails typed without a composed storage domain', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = ctx.sessions.create(SessionId('library-less'))
+    const session = await createSession(ctx,SessionId('library-less'))
 
     await expect(ctx.promptOptimizer.savePrompt(
       { sessionId: session.id, title: 't', text: 'x' }, new AbortController().signal,
@@ -880,13 +882,13 @@ async function withRoles(files: readonly RoleFile[]): Promise<{
 }> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx)
   await ctx.plugin(LlmRuntime)
   const adapter = new SequencedAdapter([envelope('角色化重写', ['按角色口吻重写'])])
   ctx.llm.registerAdapter(['current-route'], adapter)
   ctx.provide('fs', fakeFs(files) as never)
   await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles' })
-  const session = ctx.sessions.create(SessionId('role-session'))
+  const session = await createSession(ctx,SessionId('role-session'))
   session.append('request/header', {
     header: { config: { provider: 'current-route', model: 'current-model' } },
     reason: 'initial',
@@ -915,7 +917,7 @@ describe('PromptOptimizer role styling', () => {
   it('carries the role through both rounds of a system target', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     const adapter = new SequencedAdapter([
       envelope('重写为角色系统提示', []),
@@ -924,7 +926,7 @@ describe('PromptOptimizer role styling', () => {
     ctx.llm.registerAdapter(['current-route'], adapter)
     ctx.provide('fs', fakeFs([{ name: 'qa-engineer.md', text: '# 测试工程师（QA Engineer）\n' }]) as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles' })
-    const session = ctx.sessions.create(SessionId('role-system'))
+    const session = await createSession(ctx,SessionId('role-system'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -953,13 +955,13 @@ describe('PromptOptimizer role styling', () => {
   it('styles an unstyled request with the configured defaultRole and echoes it', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     const adapter = new SequencedAdapter([envelope('默认角色重写', ['按默认角色口吻重写'])])
     ctx.llm.registerAdapter(['current-route'], adapter)
     ctx.provide('fs', fakeFs([{ name: 'imp-code-reviewer.md', text: REVIEWER_TEXT }]) as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles', defaultRole: 'imp-code-reviewer' })
-    const session = ctx.sessions.create(SessionId('role-default'))
+    const session = await createSession(ctx,SessionId('role-default'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -976,7 +978,7 @@ describe('PromptOptimizer role styling', () => {
   it('lets an explicit role override the configured defaultRole', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     const adapter = new SequencedAdapter([envelope('显式角色重写', [])])
     ctx.llm.registerAdapter(['current-route'], adapter)
@@ -985,7 +987,7 @@ describe('PromptOptimizer role styling', () => {
       { name: 'qa-engineer.md', text: '# 测试工程师（QA Engineer）\n' },
     ]) as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles', defaultRole: 'imp-code-reviewer' })
-    const session = ctx.sessions.create(SessionId('role-override'))
+    const session = await createSession(ctx,SessionId('role-override'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1003,12 +1005,12 @@ describe('PromptOptimizer role styling', () => {
   it('fails typed when the configured defaultRole names no listed role', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     ctx.llm.registerAdapter(['current-route'], new SequencedAdapter([]))
     ctx.provide('fs', fakeFs([{ name: 'imp-code-reviewer.md', text: REVIEWER_TEXT }]) as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, rolesDir: '/roles', defaultRole: 'imp-gone' })
-    const session = ctx.sessions.create(SessionId('role-default-missing'))
+    const session = await createSession(ctx,SessionId('role-default-missing'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1029,7 +1031,7 @@ describe('PromptOptimizer role styling', () => {
 
     const bare = new Context()
     onTestFinished(() => bare.fiber.dispose())
-    await bare.plugin(SessionStore)
+    await mountSessionStore(bare)
     await bare.plugin(LlmRuntime)
     const adapter = new SequencedAdapter([])
     bare.llm.registerAdapter(['current-route'], adapter)
@@ -1041,7 +1043,7 @@ describe('PromptOptimizer role styling', () => {
   it('falls back to the bundled role library when rolesDir is unset, and keeps it read-only for evolution', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     const adapter = new SequencedAdapter([envelope('内置库重写', [])])
     ctx.llm.registerAdapter(['current-route'], adapter)
@@ -1052,7 +1054,7 @@ describe('PromptOptimizer role styling', () => {
       readText: async () => '# 代码审查员（Code Reviewer）\n',
     } as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG })
-    const session = ctx.sessions.create(SessionId('bundled-roles'))
+    const session = await createSession(ctx,SessionId('bundled-roles'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1306,7 +1308,7 @@ describe('PromptOptimizer local metrics', () => {
     const scratch = new Map<string, unknown>()
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     ctx.llm.registerAdapter(['current-route'], new RecordingAdapter(script))
     ctx.provide('storageDomain', {
@@ -1328,7 +1330,7 @@ describe('PromptOptimizer local metrics', () => {
       }),
     } as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, metrics: true, ...config })
-    const session = ctx.sessions.create(SessionId('metrics-session'))
+    const session = await createSession(ctx,SessionId('metrics-session'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1429,7 +1431,7 @@ describe('PromptOptimizer local metrics', () => {
 
     const bare = new Context()
     onTestFinished(() => bare.fiber.dispose())
-    await bare.plugin(SessionStore)
+    await mountSessionStore(bare)
     await bare.plugin(LlmRuntime)
     await bare.plugin(PromptOptimizer, { ...CONFIG, metrics: true })
     await expect(bare.promptOptimizer.listMetrics(new AbortController().signal))
@@ -1490,7 +1492,7 @@ describe('PromptOptimizer.optimizeCandidates', () => {
   ): Promise<{ ctx: Context; adapter: ScriptedAdapter; sessionId: SessionId; table?: Map<string, CandidateMetricRow> }> {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     const adapter = new ScriptedAdapter(scripts)
     ctx.llm.registerAdapter(['current-route'], adapter)
@@ -1518,7 +1520,7 @@ describe('PromptOptimizer.optimizeCandidates', () => {
       } as never)
     }
     await ctx.plugin(PromptOptimizer, { ...CONFIG, ...(metrics ? { metrics: true } : {}), ...config })
-    const session = ctx.sessions.create(SessionId('candidates-session'))
+    const session = await createSession(ctx,SessionId('candidates-session'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1676,7 +1678,7 @@ describe('PromptOptimizer distillation', () => {
   }> {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     ctx.llm.registerAdapter(['current-route'], new ScriptedAdapter(scripts))
     const metrics = new Map<string, Row>()
@@ -1707,7 +1709,7 @@ describe('PromptOptimizer distillation', () => {
     } as never)
     ctx.provide('workingDirectory', { get: () => '/proj/root' } as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, metrics: true, ...config })
-    const session = ctx.sessions.create(SessionId('distill-session'))
+    const session = await createSession(ctx,SessionId('distill-session'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1820,7 +1822,7 @@ describe('PromptOptimizer.contextCheck', () => {
   }): Promise<{ ctx: Context; sessionId: SessionId }> {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     if (opt.sections !== undefined) {
       ctx.provide('systemPrompt', { assemble: async () => ({ sections: opt.sections!.map(section => ({ ...section })), contexts: [], variables: {}, tools: [] }) } as never)
@@ -1860,7 +1862,7 @@ describe('PromptOptimizer.contextCheck', () => {
       } as never)
     }
     await ctx.plugin(PromptOptimizer, CONFIG)
-    const session = ctx.sessions.create(SessionId('context-session'))
+    const session = await createSession(ctx,SessionId('context-session'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',
@@ -1927,7 +1929,7 @@ describe('PromptOptimizer system-prompt staleness', () => {
   }> {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
+    await mountSessionStore(ctx)
     await ctx.plugin(LlmRuntime)
     ctx.llm.registerAdapter(['current-route', 'other-route'], new RecordingAdapter(envelope('优化后', [])))
     const tables = trackedStorage()
@@ -1946,7 +1948,7 @@ describe('PromptOptimizer system-prompt staleness', () => {
       }),
     } as never)
     await ctx.plugin(PromptOptimizer, { ...CONFIG, metrics: true, ...config })
-    const session = ctx.sessions.create(SessionId('stale-session'))
+    const session = await createSession(ctx,SessionId('stale-session'))
     session.append('request/header', {
       header: { config: { provider: 'current-route', model: 'current-model' } },
       reason: 'initial',

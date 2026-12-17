@@ -1,7 +1,7 @@
 /** Per-row queue entry: opens the optimizer preview for one queued item. */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, IconThinkOutlineRegular, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, IconThinkOutlineRegular, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { OptimizationSnapshot, QueueItemId } from './optimization.ts'
 import { queuePreviews } from './OptimizeButton.tsx'
 import css from './QueueItemOptimizeEntry.module.css'
@@ -27,7 +27,7 @@ export interface QueueItemOptimizeEntryInjected {
 /**
  * Queue-row owner share declared structurally: the harness slot
  * `conversation.input.dock.queue.item` is declared by no published harness
- * release up to 0.2.1-rc.5, so its `PropsRuntime` lookup is absent from
+ * release up to 0.3.0-rc.4, so its `PropsRuntime` lookup is absent from
  * published slot maps.
  */
 export interface QueueItemOptimizeEntryProps

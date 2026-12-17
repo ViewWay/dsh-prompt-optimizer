@@ -1,7 +1,7 @@
 /** Composer takeover: the persisted prompt library — list, inspect, insert, re-optimize, delete. */
 import { useEffect, useState } from 'react'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, IconCheckOutlineRegular, IconCloseOutlineRegular, IconCopyOutlineRegular, IconTrashOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, IconCheckOutlineRegular, IconCloseOutlineRegular, IconCopyOutlineRegular, IconTrashOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PromptLibraryEntry } from '@yimiliya/dsh-prompt-optimizer/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PromptLibraryPreview } from './optimization.ts'

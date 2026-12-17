@@ -74,6 +74,10 @@ const cssModules: TsdownPlugin = {
  */
 export function clientBundle(id: string, manifest: { readonly dsh?: { readonly client?: { readonly external?: readonly string[] } } }): UserConfig {
   const requested = new Set([...PLATFORM_MODULES, ...(manifest.dsh?.client?.external ?? [])])
+  // `X` and `X/client` name the same module-table row (harness `coversRequest`):
+  // client packages are imported through their `/client` subpath, the loader keys them by package.
+  const isRequested = (specifier: string): boolean =>
+    requested.has(specifier) || requested.has(specifier.endsWith('/client') ? specifier.slice(0, -'/client'.length) : specifier)
   return {
     name: `${id}/client`,
     entry: { client: 'src/client/index.ts' },
@@ -85,8 +89,8 @@ export function clientBundle(id: string, manifest: { readonly dsh?: { readonly c
     sourcemap: true,
     clean: false,
     deps: {
-      neverBundle: (specifier: string) => requested.has(specifier),
-      alwaysBundle: (specifier: string) => !requested.has(specifier),
+      neverBundle: isRequested,
+      alwaysBundle: (specifier: string) => !isRequested(specifier),
     },
     define: {
       'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'production'),
