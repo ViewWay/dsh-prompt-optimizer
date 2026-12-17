@@ -33,3 +33,10 @@ The client (jsdom) test project resolves `@deepseek-ai/*` modules through a deep
 3. the session fixtures in `packages/prompt-optimizer/tests/session-fixture.ts`, the one place the node suites mount the store and create sessions,
 4. `pnpm-workspace.yaml`: pnpm writes a `minimumReleaseAgeExclude` entry for every baseline package younger than its 24-hour release-age policy — commit what it writes, otherwise `pnpm install` and `pnpm run` reject the lockfile until the packages age out,
 5. this file.
+
+## Runtime link smoke
+
+The unit tests link the built code against the repository's own dependency copies, so they cannot see an export the runtime dropped. `packages/prompt-optimizer/tests/runtime-link.spec.ts` links the built host and api bundles against an installed runtime instead and brings the controller live in that runtime's `Context`. It is opt-in — skipped unless one of these is set — and needs `pnpm run build` first:
+
+- `DSH_RUNTIME_ROOT`: a directory whose `node_modules` holds the harness packages.
+- `DSH_RUNTIME_ASAR`: a desktop `app.asar`; the runtime tree is unpacked once under `.tmp/dsh-runtime/`.
