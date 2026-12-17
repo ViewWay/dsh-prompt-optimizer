@@ -9,10 +9,10 @@
   height: 28px;
   padding: 0 10px;
   font-size: 13px;
-  color: var(--dsw-alias-text-secondary);
-  background: var(--dsw-alias-fill-tertiary);
-  border: 1px solid var(--dsw-alias-border-subtle);
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-module-platform);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 999px;
   cursor: pointer;
 }
-.recommendChip:hover { color: var(--dsw-alias-text-primary); }
+.recommendChip:hover { color: var(--dsw-alias-label-primary); }

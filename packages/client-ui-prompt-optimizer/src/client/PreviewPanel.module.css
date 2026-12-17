@@ -196,8 +196,8 @@
   margin-left: auto;
   padding: 2px 8px;
   font-size: 12px;
-  color: var(--dsw-alias-text-secondary);
-  background: var(--dsw-alias-fill-tertiary);
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-module-platform);
   border-radius: 999px;
 }
 
@@ -219,15 +219,15 @@
   height: 24px;
   padding: 0 10px;
   font-size: 12px;
-  color: var(--dsw-alias-text-secondary);
-  background: var(--dsw-alias-fill-tertiary);
-  border: 1px solid var(--dsw-alias-border-subtle);
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-module-platform);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 999px;
   cursor: pointer;
 }
 
 .directionChip:hover {
-  color: var(--dsw-alias-text-primary);
+  color: var(--dsw-alias-label-primary);
 }
 
 .directionChipActive {
@@ -236,9 +236,9 @@
   padding: 0 10px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--dsw-alias-text-primary);
-  background: var(--dsw-alias-fill-secondary);
-  border: 1px solid var(--dsw-alias-border-bold, var(--dsw-alias-border-subtle));
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-button-ghost-active-fill);
+  border: 1px solid var(--dsw-alias-button-ghost-active-border);
   border-radius: 999px;
   cursor: pointer;
 }

@@ -5,9 +5,9 @@
   height: 26px;
   padding: 0 4px;
   font-size: 12px;
-  color: var(--dsw-alias-text-secondary);
-  background: var(--dsw-alias-fill-tertiary);
-  border: 1px solid var(--dsw-alias-border-subtle);
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-module-platform);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 6px;
 }
 .roleSelect:disabled { opacity: 0.5; }
@@ -22,9 +22,9 @@
   height: 26px;
   padding: 0 6px;
   font-size: 12px;
-  color: var(--dsw-alias-text-secondary);
-  background: var(--dsw-alias-fill-tertiary);
-  border: 1px solid var(--dsw-alias-border-subtle);
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-module-platform);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 6px;
 }
 .roleFilter:disabled { opacity: 0.5; }
@@ -41,7 +41,7 @@
   overflow-y: auto;
   list-style: none;
   background: var(--dsw-specific-input-major);
-  border: 1px solid var(--dsw-alias-border-subtle);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 6px;
   box-shadow: var(--dsw-elevation-panel);
   font-size: 12px;
