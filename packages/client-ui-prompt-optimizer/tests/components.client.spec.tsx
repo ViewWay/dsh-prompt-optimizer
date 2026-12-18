@@ -59,6 +59,7 @@ function buttonProps(overrides: Partial<OptimizeButtonProps> & {
   start: StartMock
   setDraft: ReturnType<typeof vi.fn>
   clearSuggestion: ReturnType<typeof vi.fn>
+  regenerateSuggestion: ReturnType<typeof vi.fn<(sessionId: SessionId) => Promise<void>>>
 } {
   const store = createOptimizationStore()
   const suggestions = createSuggestionStore()
@@ -70,6 +71,7 @@ function buttonProps(overrides: Partial<OptimizeButtonProps> & {
   }
   const start = vi.fn<(sessionId: SessionId, text: string, apply: (text: string) => void, role?: string) => void>(), setDraft = vi.fn()
   const clearSuggestion = vi.fn<(sessionId: SessionId) => void>()
+  const regenerateSuggestion = vi.fn<(sessionId: SessionId) => Promise<void>>(async () => {})
   const inputState: InputState = {
     draft: overrides.draft ?? '',
     attachmentIds: [],
@@ -91,12 +93,13 @@ function buttonProps(overrides: Partial<OptimizeButtonProps> & {
     openLibrary: vi.fn(),
     openContext: vi.fn(),
     clearSuggestion,
+    regenerateSuggestion,
     useOptimization: <T,>(selector: (snapshot: OptimizationSnapshot) => T): T => selector(store.getSnapshot()),
     useSuggestion: <T,>(selector: (snapshot: SuggestionSnapshot) => T): T => selector(suggestions.getSnapshot()),
     t,
     ...Object.fromEntries(Object.entries(overrides).filter(([key]) => !['draft', 'state', 'suggestion'].includes(key))),
   }
-  return { props, start, setDraft, clearSuggestion }
+  return { props, start, setDraft, clearSuggestion, regenerateSuggestion }
 }
 
 describe('OptimizeButton', () => {
@@ -209,6 +212,44 @@ describe('OptimizeButton', () => {
     await waitFor(() => { expect(screen.getByTestId('suggestion-badge')).toBeTruthy() })
     expect(recommendRoles).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: /推荐角色/ })).toBeNull()
+  })
+
+  it('offers another wording only for a model-written suggestion, and waits while it is written', async () => {
+    const text = '先补完验证码校验，再跑登录相关的测试。'
+    const template = buttonProps({ draft: text, suggestion: { text, basis: 'todos', source: 'template' } })
+    render(<OptimizeButton {...template.props} />)
+    expect(screen.queryByTestId('regenerate-suggestion')).toBeNull()
+
+    const written = buttonProps({ draft: text, suggestion: { text, basis: 'todos', source: 'llm' } })
+    let finish!: () => void
+    written.props.regenerateSuggestion = vi.fn<(sessionId: SessionId) => Promise<void>>(
+      () => new Promise<void>((resolve) => { finish = resolve }),
+    )
+    render(<OptimizeButton {...written.props} />)
+    const renew = screen.getByRole('button', { name: zh.suggestionRegenerate })
+    expect(renew.hasAttribute('disabled')).toBe(false)
+
+    fireEvent.click(renew)
+
+    expect(written.props.regenerateSuggestion).toHaveBeenCalledExactlyOnceWith(SESSION)
+    expect(renew.hasAttribute('disabled')).toBe(true)
+    finish()
+    await waitFor(() => { expect(renew.hasAttribute('disabled')).toBe(false) })
+  })
+
+  it('recovers the renew control when the host refuses another suggestion', async () => {
+    const text = '先补完验证码校验，再跑登录相关的测试。'
+    const { props } = buttonProps({
+      draft: text, suggestion: { text, basis: 'todos', source: 'llm' },
+      regenerateSuggestion: vi.fn<(sessionId: SessionId) => Promise<void>>(async () => { throw new Error('gateway closed') }),
+    })
+    render(<OptimizeButton {...props} />)
+    const renew = screen.getByRole('button', { name: zh.suggestionRegenerate })
+
+    fireEvent.click(renew)
+
+    await waitFor(() => { expect(renew.hasAttribute('disabled')).toBe(false) })
+    expect(screen.getByTestId('suggestion-badge').textContent).toContain(zh.suggestionBadge)
   })
 
   it('disables while a round for the session is running', () => {
@@ -413,6 +454,29 @@ describe('PromptOptimizerSettings', () => {
     const select = await waitFor(() => screen.getByLabelText(zh.settingsAutoSuggest))
     expect(select).toHaveProperty('value', '')
     expect(select.textContent).toContain(zh.settingsAutoSuggestDefault)
+  })
+
+  it('offers the suggestion source and stages a template pick until the save', async () => {
+    const { props, scope } = settingsProps({ suggestMode: 'llm' })
+    render(<PromptOptimizerSettings {...props} />)
+    const select = await waitFor(() => screen.getByLabelText(zh.settingsSuggestMode))
+    expect(select).toHaveProperty('value', 'llm')
+    expect(select.textContent).toContain(zh.settingsSuggestModeLlm)
+    expect(select.textContent).toContain(zh.settingsSuggestModeTemplate)
+
+    fireEvent.change(select, { target: { value: 'template' } })
+    screen.getByRole('button', { name: zh.settingsSave }).click()
+    await waitFor(() => { expect(scope.mutate).toHaveBeenCalledExactlyOnceWith(
+      [{ op: 'set', path: ['suggestMode'], value: 'template' }], 7,
+    ) })
+  })
+
+  it('shows a stored suggestion source this build does not know instead of another choice', async () => {
+    const { props } = settingsProps({ suggestMode: 'future-mode' as never })
+    render(<PromptOptimizerSettings {...props} />)
+    const select = await waitFor(() => screen.getByLabelText(zh.settingsSuggestMode))
+    expect(select).toHaveProperty('value', 'future-mode')
+    expect(select.textContent).toContain('future-mode')
   })
 
   it('marks a stored slug that no longer resolves as unavailable', async () => {

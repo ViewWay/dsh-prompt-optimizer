@@ -1,8 +1,9 @@
 /**
  * Next-step suggestion: the decision to stay silent or offer the prompt the
- * user is most likely to send next, and the deterministic template that
- * writes it. Pure — no Context, no model — so the rules and the wording are
- * testable on their own.
+ * user is most likely to send next, the deterministic template that writes
+ * it, and the model round that writes it instead when one is composed. Pure —
+ * no Context, no model call — so the rules and the wording are testable on
+ * their own.
  * @module @yimiliya/dsh-prompt-optimizer
  */
 
@@ -260,4 +261,158 @@ function render(offer: SuggestOffer, wording: Wording): string {
  */
 export function renderSuggestion(offer: SuggestOffer, language: string | undefined): string {
   return render(offer, isChinese(language) ? ZH : EN)
+}
+
+/** Model-visible marker for "nothing should be put in the user's mouth". */
+export const NO_SUGGESTION_MARKER = '<<<NO_SUGGESTION>>>'
+
+/** Most messages of the exchange one suggestion round quotes. */
+const MAX_EXCHANGE_MESSAGES = 6
+/** Longest quoted message one suggestion round carries. */
+const EXCHANGE_MESSAGE_MAX_CHARS = 1200
+/** Longest suggestion accepted from a model, in characters. */
+const SUGGESTION_MAX_CHARS = 1500
+/** Labels a model tends to put in front of the prompt itself. */
+const LEADING_LABEL = /^(?:next prompt|prompt|提示词|下一条提示词)\s*[:：]\s*/i
+/** A fenced block wrapping the whole response. */
+const WRAPPING_FENCE = /^```[^\n]*\n([\s\S]*?)\n?```$/
+/** Quote pairs a model tends to wrap the whole prompt in. */
+const WRAPPING_QUOTES: readonly (readonly [string, string])[] = [['"', '"'], ['“', '”'], ['「', '」'], ["'", "'"]]
+
+/** One quoted message of the exchange that led to the stop. */
+export interface SuggestExchangeLine {
+  readonly role: 'user' | 'agent'
+  readonly text: string
+}
+
+/** Session state one suggestion round frames for the model. */
+export interface SuggestionRoundInput {
+  /** The session goal; absent when the session has none. */
+  readonly goal: SuggestGoalView | undefined
+  /** The complete todo list, done items included. */
+  readonly todos: readonly SuggestTodo[]
+  /** Last messages between the user and the agent, oldest first. */
+  readonly exchange: readonly SuggestExchangeLine[]
+  /** The suggestion already offered for this stop; present when another one is asked for. */
+  readonly previous?: string | undefined
+}
+
+/** What a suggestion round's response yields. */
+export type SuggestDraft =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'declined' }
+  | { readonly kind: 'unusable' }
+
+/**
+ * Reduce a session's messages to the tail of the exchange one round quotes:
+ * the last few messages, each clipped, oldest first.
+ * @param messages - every user and agent text message of the session, oldest first.
+ * @returns the quoted tail.
+ */
+export function recentExchange(messages: readonly SuggestExchangeLine[]): readonly SuggestExchangeLine[] {
+  return messages
+    .slice(-MAX_EXCHANGE_MESSAGES)
+    .map(line => ({ role: line.role, text: clip(line.text, EXCHANGE_MESSAGE_MAX_CHARS) }))
+}
+
+/**
+ * The suggestion round's system prompt: the model writes one prompt in the
+ * user's voice, grounded in the session state it is given, and refuses when
+ * the agent is waiting on the user's own answer.
+ * @param language - self-describing language name; absent has the model follow the user's own messages.
+ * @returns exact system prompt text for one suggestion round.
+ */
+export function suggestionSystemPrompt(language: string | undefined): string {
+  return [
+    'You write the next message a user will send to their coding agent. The agent has just stopped in the middle of a task. You receive the session goal, the todo list, and the last messages exchanged. Write the one prompt the user is most likely to send next to move the task forward.',
+    '',
+    'Rules:',
+    language === undefined
+      ? "1. Write the prompt in the language of the user's own messages. Keep code identifiers, file paths, commands, and quoted text unchanged."
+      : `1. Write the prompt in ${language}. Keep code identifiers, file paths, commands, and quoted text unchanged.`,
+    '2. Output only the prompt text itself: no preamble, no explanation, no quotation marks, no code fences, no heading.',
+    '3. Write in the user\'s voice as an instruction to the agent. Never answer the agent, never perform the task, never report progress, and never mention that the prompt was suggested.',
+    '4. Ground every statement in the given state. Never invent requirements, decisions, file paths, results, or facts the user never stated.',
+    '5. Name the concrete next step first — the in-progress item, or the blocker of a stalled goal — then say what to do as items complete and how to verify the result and report at the end.',
+    '6. Keep it under about 150 words; a short specific prompt beats a long generic one.',
+    `7. When the agent's last message waits on the user — asks for a decision, a choice, or information only the user can give — output exactly ${NO_SUGGESTION_MARKER} instead of answering on the user's behalf.`,
+  ].join('\n')
+}
+
+/**
+ * Describe a goal's state in one line for the round's input.
+ * @param goal - goal state as read for the session.
+ * @returns the state line.
+ */
+function goalStateLine(goal: SuggestGoalView): string {
+  switch (goal.phase) {
+    case 'active':
+      return 'active, automatic continuation off'
+    case 'paused':
+      return 'paused'
+    case 'complete':
+      return 'complete'
+    case 'blocked':
+      return goal.blockedReason === undefined
+        ? 'blocked'
+        : `blocked — ${goal.blockedReason.message} (${goal.blockedReason.code})`
+  }
+}
+
+/**
+ * Label of one todo status as the round's input prints it.
+ * @param status - lifecycle state of one todo entry.
+ * @returns the label.
+ */
+function todoLabel(status: SuggestTodo['status']): string {
+  switch (status) {
+    case 'in_progress':
+      return 'in progress'
+    case 'pending':
+      return 'to do'
+    case 'completed':
+      return 'done'
+  }
+}
+
+/**
+ * Frame the session state as the suggestion round's user input.
+ * @param input - goal, todo list, exchange, and the suggestion to differ from.
+ * @returns exact user input for one suggestion round.
+ */
+export function suggestionUserInput(input: SuggestionRoundInput): string {
+  const goal = input.goal
+  return [
+    'Write the next prompt for this session.',
+    '',
+    ...(goal === undefined ? [] : ['--- goal ---', `objective: ${goal.objective}`, `state: ${goalStateLine(goal)}`, '']),
+    '--- todo list ---',
+    ...(input.todos.length === 0 ? ['(empty)'] : input.todos.map(todo => `[${todoLabel(todo.status)}] ${todo.content}`)),
+    '',
+    '--- last messages, oldest first ---',
+    ...(input.exchange.length === 0 ? ['(none)'] : input.exchange.map(line => `${line.role}: ${line.text}`)),
+    ...(input.previous === undefined ? [] : ['', '--- suggestion already offered; write a meaningfully different one ---', input.previous]),
+    '',
+    'Output only the next prompt.',
+  ].join('\n')
+}
+
+/**
+ * Read one suggestion round's response. The refusal marker anywhere means the
+ * model judged that nothing should be offered; a response that is empty or
+ * oversized once its chrome is stripped is unusable and the caller falls back
+ * to the template.
+ * @param response - complete assembled suggestion response.
+ * @returns the prompt, a refusal, or an unusable result.
+ */
+export function parseSuggestionResponse(response: string): SuggestDraft {
+  if (response.includes(NO_SUGGESTION_MARKER)) return { kind: 'declined' }
+  let text = response.trim()
+  const fenced = WRAPPING_FENCE.exec(text)
+  if (fenced !== null) text = fenced[1]!.trim()
+  text = text.replace(LEADING_LABEL, '').trim()
+  const quotes = WRAPPING_QUOTES.find(([open, close]) => text.length >= 2 && text.startsWith(open) && text.endsWith(close))
+  if (quotes !== undefined) text = text.slice(1, -1).trim()
+  if (text === '' || text.length > SUGGESTION_MAX_CHARS) return { kind: 'unusable' }
+  return { kind: 'text', text }
 }

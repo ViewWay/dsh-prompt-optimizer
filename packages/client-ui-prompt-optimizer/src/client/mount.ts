@@ -129,6 +129,29 @@ function fillComposer(sessions: Context['sessions'], sessionId: SessionId, text:
 }
 
 /**
+ * Swap one suggestion for another, and only while the composer still holds
+ * the first verbatim: a draft the user already edited is left alone.
+ * @param sessions - client sessions service.
+ * @param sessionId - session whose composer holds the suggestion.
+ * @param expected - text the composer must still hold.
+ * @param text - the replacement suggestion.
+ * @returns whether the composer adopted the replacement.
+ */
+function replaceComposer(sessions: Context['sessions'], sessionId: SessionId, expected: string, text: string): boolean {
+  const binding = viewedBinding(sessions)
+  if (binding === undefined || binding.sessionId !== sessionId) return false
+  const scope = sessions.scope(sessionId)
+  const conversation = scope?.get('conversation')
+  if (scope === undefined || conversation === undefined) return false
+  try {
+    if (conversation.input.for(scope).state.getSnapshot().draft !== expected) return false
+    return conversation.input.requestDraftInitialization(binding, { prompt: text, whenDraftExists: 'replace' }) === 'applied'
+  } catch {
+    return false
+  }
+}
+
+/**
  * Mirror one candidates round into the preview's normal result slot: the
  * recommended candidate becomes `result`, so apply, rerun, library, and
  * role-evolution flows work unchanged while the candidate list sits beside it.
@@ -729,6 +752,24 @@ function registerUi(ctx: Context): void {
     cancel: (sessionId: SessionId): void => { dismiss(sessionId) },
     clearSuggestion: (sessionId: SessionId): void => {
       suggestionStore.update((draft) => { Reflect.deleteProperty(draft, sessionId) })
+    },
+    regenerateSuggestion: async (sessionId: SessionId): Promise<void> => {
+      const current = suggestionStore.getSnapshot()[sessionId]
+      if (current === undefined) return
+      const language = suggestionLanguage(ctx.locale)
+      const result = await ctx.remote.promptOptimizer.suggest(
+        { sessionId, regenerate: true, ...(language !== undefined ? { language } : {}) }, new AbortController().signal,
+      )
+      if (!result.ok) throw new Error(result.error.message)
+      const next = result.value
+      const basis = next.basis
+      const source = next.source
+      // A withheld or identical answer leaves the offered suggestion in place.
+      if (next.skipped === true || basis === undefined || source === undefined || next.text === current.text) return
+      suggestionStore.update((draft) => { Reflect.deleteProperty(draft, sessionId) })
+      if (replaceComposer(ctx.sessions, sessionId, current.text, next.text)) {
+        suggestionStore.update((draft) => { draft[sessionId] = { text: next.text, basis, source } })
+      }
     },
   }
 

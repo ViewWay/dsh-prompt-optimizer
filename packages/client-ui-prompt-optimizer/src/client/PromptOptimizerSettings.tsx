@@ -5,6 +5,7 @@ import type { PromptMetricsSummary, PromptRoleSummary } from '@yimiliya/dsh-prom
 import { Button, SettingsForm, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { NS } from './locales.ts'
+import { SUGGEST_MODES } from './settings-form.ts'
 import type { PromptOptimizerFormInjected } from './settings-form.ts'
 import css from './PromptOptimizerSettings.module.css'
 
@@ -36,6 +37,7 @@ export function PromptOptimizerSettings(props: PromptOptimizerSettingsProps) {
   const { t } = props
   const roleId = useId()
   const suggestId = useId()
+  const modeId = useId()
   const state = props.useSettingsForm(value => value)
   const [roles, setRoles] = useState<readonly PromptRoleSummary[]>([])
   const [rolesFailed, setRolesFailed] = useState(false)
@@ -102,6 +104,24 @@ export function PromptOptimizerSettings(props: PromptOptimizerSettingsProps) {
         {state.autoSuggest.text === '' && <option value="" disabled>{t('settingsAutoSuggestDefault')}</option>}
         <option value="true">{t('settingsAutoSuggestOn')}</option>
         <option value="false">{t('settingsAutoSuggestOff')}</option>
+      </select>
+    </div>
+    <div className={css.field} data-testid="suggest-mode-field">
+      <div className={css.toolbar}>
+        <label htmlFor={modeId}>{t('settingsSuggestMode')}</label>
+        {state.suggestMode.overridden
+          ? <><Tag tone="neutral">{t('settingsSuggestModeHint')}</Tag>
+            <Button size="sm" disabled={disabled} onClick={() => { props.resetField('suggestMode') }}>{t('settingsReset')}</Button></>
+          : <span className={css.hint}>{t('settingsSuggestModeHint')}</span>}
+      </div>
+      <select id={modeId} value={state.suggestMode.text} disabled={disabled}
+        onChange={(event) => { props.edit('suggestMode', event.target.value) }}>
+        {state.suggestMode.text === '' && <option value="" disabled>{t('settingsSuggestModeDefault')}</option>}
+        {/* A stored value this build does not know stays visible instead of silently showing another choice. */}
+        {state.suggestMode.text !== '' && !SUGGEST_MODES.includes(state.suggestMode.text)
+          && <option value={state.suggestMode.text} disabled>{state.suggestMode.text}</option>}
+        <option value="llm">{t('settingsSuggestModeLlm')}</option>
+        <option value="template">{t('settingsSuggestModeTemplate')}</option>
       </select>
     </div>
     </SettingsForm>

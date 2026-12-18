@@ -1,11 +1,22 @@
-/** Next-step suggestion: the decision rules, the template wording, and the service read path. */
+/** Next-step suggestion: the decision rules, the template wording, the model round's prompt and parser, and the service read path. */
 import { Context } from '@deepseek-ai/cordis'
-import LlmRuntime from '@deepseek-ai/dsh-llm'
+import LlmRuntime, { createAssistantMessage, createUserMessage, LlmAdapter } from '@deepseek-ai/dsh-llm'
+import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
+import { pluginRecordOf } from '@deepseek-ai/dsh-session-store'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import PromptOptimizer from '../src/index.ts'
-import type { Config } from '../src/index.ts'
-import { decideSuggestion, renderSuggestion } from '../src/suggest.ts'
+import type { Config, PromptOptimizerSuggestedEventData } from '../src/index.ts'
+import {
+  NO_SUGGESTION_MARKER,
+  decideSuggestion,
+  parseSuggestionResponse,
+  recentExchange,
+  renderSuggestion,
+  suggestionSystemPrompt,
+  suggestionUserInput,
+} from '../src/suggest.ts'
 import type { SuggestGoalView, SuggestStateInput, SuggestTodo } from '../src/suggest.ts'
 import { createSession, mountSessionStore } from './session-fixture.ts'
 
@@ -140,17 +151,134 @@ describe('renderSuggestion', () => {
   })
 })
 
+describe('suggestion round prompt', () => {
+  it('pins the requested language, or has the model follow the user when none is named', () => {
+    expect(suggestionSystemPrompt('中文')).toContain('1. Write the prompt in 中文. Keep code identifiers, file paths, commands, and quoted text unchanged.')
+    expect(suggestionSystemPrompt(undefined)).toContain("1. Write the prompt in the language of the user's own messages.")
+    for (const language of ['中文', undefined]) {
+      const prompt = suggestionSystemPrompt(language)
+      expect(prompt).toContain(`output exactly ${NO_SUGGESTION_MARKER} instead of answering on the user's behalf`)
+      expect(prompt).toContain('Output only the prompt text itself')
+      expect(prompt).toContain('Never invent requirements, decisions, file paths, results, or facts')
+    }
+  })
+
+  it('frames the goal, the complete todo list, the exchange, and the suggestion to differ from', () => {
+    const full = suggestionUserInput({
+      goal: { ...goal('blocked'), blockedReason: { code: 'missing-credentials', message: '发布缺少测试环境的密钥' } },
+      todos: OPEN,
+      exchange: [{ role: 'user', text: '让登录接口支持验证码' }, { role: 'agent', text: '我已经搭好了登录路由' }],
+      previous: '先补完校验逻辑',
+    })
+    expect(full).toBe([
+      'Write the next prompt for this session.',
+      '',
+      '--- goal ---',
+      'objective: 让登录接口支持验证码登录',
+      'state: blocked — 发布缺少测试环境的密钥 (missing-credentials)',
+      '',
+      '--- todo list ---',
+      '[in progress] 实现登录接口',
+      '[to do] 补充集成测试',
+      '[done] 搭建项目脚手架',
+      '',
+      '--- last messages, oldest first ---',
+      'user: 让登录接口支持验证码',
+      'agent: 我已经搭好了登录路由',
+      '',
+      '--- suggestion already offered; write a meaningfully different one ---',
+      '先补完校验逻辑',
+      '',
+      'Output only the next prompt.',
+    ].join('\n'))
+    for (const [phase, state] of [['active', 'active, automatic continuation off'], ['paused', 'paused'], ['complete', 'complete']] as const) {
+      expect(suggestionUserInput({ goal: goal(phase), todos: [], exchange: [] })).toContain(`state: ${state}`)
+    }
+    expect(suggestionUserInput({ goal: undefined, todos: [], exchange: [] })).not.toContain('--- goal ---')
+  })
+
+  it('keeps only the last few messages and clips each one', () => {
+    const exchange = Array.from({ length: 8 }, (_, index) => ({ role: 'user' as const, text: `消息 ${String(index)}` }))
+    exchange.push({ role: 'agent', text: '长'.repeat(1300) })
+    const quoted = recentExchange(exchange)
+    expect(quoted.map(line => line.text)).toEqual(['消息 3', '消息 4', '消息 5', '消息 6', '消息 7', `${'长'.repeat(1200)}…`])
+    expect(quoted.at(-1)?.role).toBe('agent')
+  })
+})
+
+describe('parseSuggestionResponse', () => {
+  it('reads the prompt itself, dropping the chrome models add around it', () => {
+    const prompt = '先补完登录接口的验证码校验，再跑一遍登录相关的测试。'
+    expect(parseSuggestionResponse(prompt)).toEqual({ kind: 'text', text: prompt })
+    expect(parseSuggestionResponse(`\n${prompt}\n`)).toEqual({ kind: 'text', text: prompt })
+    expect(parseSuggestionResponse(`\`\`\`\n${prompt}\n\`\`\``)).toEqual({ kind: 'text', text: prompt })
+    expect(parseSuggestionResponse(`“${prompt}”`)).toEqual({ kind: 'text', text: prompt })
+    expect(parseSuggestionResponse(`Next prompt: ${prompt}`)).toEqual({ kind: 'text', text: prompt })
+    expect(parseSuggestionResponse(`提示词：${prompt}`)).toEqual({ kind: 'text', text: prompt })
+  })
+
+  it('reports a refusal wherever the marker appears', () => {
+    expect(parseSuggestionResponse(NO_SUGGESTION_MARKER)).toEqual({ kind: 'declined' })
+    expect(parseSuggestionResponse(`The agent asked the user to choose.\n${NO_SUGGESTION_MARKER}`)).toEqual({ kind: 'declined' })
+  })
+
+  it('treats an empty or oversized response as unusable', () => {
+    expect(parseSuggestionResponse('')).toEqual({ kind: 'unusable' })
+    expect(parseSuggestionResponse('```\n```')).toEqual({ kind: 'unusable' })
+    expect(parseSuggestionResponse('“”')).toEqual({ kind: 'unusable' })
+    expect(parseSuggestionResponse('长'.repeat(1501))).toEqual({ kind: 'unusable' })
+  })
+})
+
+class RecordingAdapter extends LlmAdapter {
+  readonly requests: GenerateOptions[] = []
+
+  constructor(
+    private readonly script: readonly StreamChunk[],
+    private readonly onDispatch?: () => void,
+  ) {
+    super()
+  }
+
+  override resolveModel(provider: string, model: string): Promise<LlmResolvedModelInfo> {
+    return Promise.resolve({ provider, id: model, name: model })
+  }
+
+  override async * stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
+    this.onDispatch?.()
+    this.requests.push(options)
+    yield * this.script
+  }
+}
+
+/** A stream that finishes with `text`. */
+function reply(text: string): StreamChunk[] {
+  return [
+    { type: 'block-start', index: 0, blockType: 'text' },
+    { type: 'text-delta', index: 0, text },
+    { type: 'finish', reason: { kind: 'stop' } },
+  ]
+}
+
 const CONFIG: Config = {
   maxInputBytes: 1_000, maxOutputTokens: 64, timeoutMs: 1_000, verifyTimeoutMs: 2_000,
   domainPriors: true, skillAware: false, skipCheck: false, metrics: false, precedents: false,
-  autoSuggest: true,
+  autoSuggest: true, suggestMode: 'template',
 }
+const LLM: Config = { ...CONFIG, suggestMode: 'llm' }
+const QUEUED = { 'next-turn': [{ content: [{ type: 'text', text: '接着做' }] }], 'next-step': [] }
+const signal = (): AbortSignal => new AbortController().signal
 
-/** Mount the optimizer over a projection stub serving `values`, and optionally a goal service answering `goalOf`. */
+/** Mount the optimizer over a projection stub serving `values`, and optionally a goal service and a model route. */
 async function withState(
   values: Readonly<Record<string, unknown>>,
-  options: { readonly config?: Config; readonly goalOf?: () => SuggestGoalView | undefined } = {},
-): Promise<{ ctx: Context; sessionId: SessionId; keys: string[][]; goalReads: unknown[] }> {
+  options: {
+    readonly config?: Config
+    readonly goalOf?: () => SuggestGoalView | undefined
+    /** Registers the route and gives the session a request header that selects it. */
+    readonly adapter?: RecordingAdapter
+  } = {},
+): Promise<{ ctx: Context; session: Session; sessionId: SessionId; keys: string[][]; goalReads: unknown[] }> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await mountSessionStore(ctx)
@@ -170,17 +298,50 @@ async function withState(
       get: (agent: unknown) => { goalReads.push(agent); return goalOf() },
     } as never)
   }
+  const adapter = options.adapter
+  if (adapter !== undefined) ctx.llm.registerAdapter(['current-route'], adapter)
   await ctx.plugin(PromptOptimizer, options.config ?? CONFIG)
   const session = await createSession(ctx, SessionId('suggest-call'))
-  return { ctx, sessionId: session.id, keys, goalReads }
+  if (adapter !== undefined) {
+    session.append('request/header', {
+      header: { config: { provider: 'current-route', model: 'current-model' } },
+      reason: 'initial',
+    })
+  }
+  return { ctx, session, sessionId: session.id, keys, goalReads }
 }
 
-const QUEUED = { 'next-turn': [{ content: [{ type: 'text', text: '接着做' }] }], 'next-step': [] }
-const signal = (): AbortSignal => new AbortController().signal
+/** Committed suggestion-round record payloads in `events`, oldest first. */
+function suggestedRecords(events: readonly SessionEvent[]): PromptOptimizerSuggestedEventData[] {
+  return events.flatMap(event => {
+    const record = pluginRecordOf(event)
+    return record?.type === 'plugin:prompt-optimizer/suggested' ? [record.data as PromptOptimizerSuggestedEventData] : []
+  })
+}
+
+/** Append one human message and one agent message to the session's exchange. */
+function appendExchange(session: Session, user: string, agent: string): void {
+  session.append('turn/start', { turn: 1 })
+  session.append('step/start', { turn: 1, step: 1 })
+  session.append('user/message', createUserMessage({ content: [{ type: 'text', text: user }], source: { kind: 'user' } }), { surfaceOp: 'append' })
+  session.append('assistant/message', {
+    turn: 1, step: 1, stream: [],
+    message: createAssistantMessage({ content: [{ type: 'text', text: agent }], source: { provider: 'fixture', model: 'fixture' } }),
+  }, { surfaceOp: 'append' })
+}
+
+/** The user-input text of one recorded suggestion request. */
+function inputOf(options: GenerateOptions): string {
+  return options.messages[0]!.content
+    .filter((block): block is { type: 'text'; text: string } => block.type === 'text')
+    .map(block => block.text)
+    .join('')
+}
 
 describe('PromptOptimizer.suggest', () => {
-  it('offers the todo template over unfinished todos, in the requested language', async () => {
-    const { ctx, sessionId, keys } = await withState({ todos: OPEN })
+  it('offers the todo template over unfinished todos, in the requested language, without a model round', async () => {
+    const adapter = new RecordingAdapter(reply('模型写的内容'))
+    const { ctx, sessionId, keys } = await withState({ todos: OPEN }, { adapter })
 
     const result = await ctx.promptOptimizer.suggest({ sessionId, language: '中文' }, signal())
 
@@ -191,6 +352,7 @@ describe('PromptOptimizer.suggest', () => {
     })
     expect(result.text).toContain('继续推进当前任务，待办清单里还有 2 项未完成：')
     expect(keys).toEqual([['todos', 'plan', 'inbox']])
+    expect(adapter.requests).toEqual([])
   })
 
   it('stays silent when every todo is complete or no todo plugin is composed', async () => {
@@ -225,12 +387,14 @@ describe('PromptOptimizer.suggest', () => {
     expect(await unreadable.ctx.promptOptimizer.suggest({ sessionId: unreadable.sessionId }, signal())).toMatchObject({ basis: 'todos' })
   })
 
-  it('withholds a repeated suggestion until asked for another', async () => {
+  it('withholds a repeated suggestion, and a regeneration that can only repeat it', async () => {
     const { ctx, sessionId } = await withState({ todos: OPEN })
     const first = await ctx.promptOptimizer.suggest({ sessionId }, signal())
 
     expect(await ctx.promptOptimizer.suggest({ sessionId }, signal())).toEqual({ text: '', skipped: true, skipReason: 'repeated' })
-    expect(await ctx.promptOptimizer.suggest({ sessionId, regenerate: true }, signal())).toEqual(first)
+    // The template has one wording for this state, so asking for another changes nothing.
+    expect(await ctx.promptOptimizer.suggest({ sessionId, regenerate: true }, signal())).toEqual({ text: '', skipped: true, skipReason: 'repeated' })
+    expect(first.source).toBe('template')
   })
 
   it('offers again once the todo list moved on', async () => {
@@ -259,5 +423,136 @@ describe('PromptOptimizer.suggest', () => {
     expect(await ctx.promptOptimizer.suggest({ sessionId: SessionId('missing-session') }, signal()))
       .toEqual({ text: '', skipped: true, skipReason: 'session-unavailable' })
     expect(keys).toEqual([])
+  })
+})
+
+describe('PromptOptimizer.suggest with a model', () => {
+  const WRITTEN = '先把登录接口的验证码校验补完，再跑一遍登录相关的测试，通过后告诉我结果。'
+
+  it('has the model draft the text and reports the llm source with its route', async () => {
+    const adapter = new RecordingAdapter(reply(WRITTEN))
+    const { ctx, sessionId } = await withState({ todos: OPEN }, { config: LLM, adapter })
+
+    const result = await ctx.promptOptimizer.suggest({ sessionId, language: '中文' }, signal())
+
+    expect(result).toEqual({
+      text: WRITTEN, basis: 'todos', source: 'llm', provider: 'current-route', model: 'current-model', tier: 'standard',
+    })
+    expect(adapter.requests[0]).toMatchObject({ provider: 'current-route', model: 'current-model', maxTokens: 400, sessionId })
+  })
+
+  it('frames the goal, the todo list, and the user–agent exchange, and logs the request before dispatch', async () => {
+    let loggedAtDispatch = false
+    let recordsBefore = 0
+    const adapter = new RecordingAdapter(reply(WRITTEN), () => {
+      loggedAtDispatch = suggestedRecords(state.session.snapshotEvents()).length > recordsBefore
+    })
+    const state = await withState({ todos: OPEN }, { config: LLM, adapter, goalOf: () => goal('paused') })
+    appendExchange(state.session, '让登录接口支持验证码', '我已经搭好了登录路由，校验还没写')
+    // An automatic goal round is not something the user typed; it stays out of the exchange.
+    state.session.append('user/message', createUserMessage({
+      content: [{ type: 'text', text: '自动续轮的提示' }], source: { kind: 'goal', goalId: 'goal-x' as never, revision: 1, round: 1 },
+    }), { surfaceOp: 'append' })
+    recordsBefore = suggestedRecords(state.session.snapshotEvents()).length
+
+    const result = await state.ctx.promptOptimizer.suggest({ sessionId: state.sessionId, language: '中文' }, signal())
+
+    expect(result.source).toBe('llm')
+    expect(loggedAtDispatch).toBe(true)
+    const options = adapter.requests[0]!
+    expect(options).toMatchObject({ provider: 'current-route', model: 'current-model', maxTokens: 400, sessionId: state.sessionId })
+    expect(options.system).toContain('1. Write the prompt in 中文.')
+    const input = inputOf(options)
+    expect(input).toContain('objective: 让登录接口支持验证码登录')
+    expect(input).toContain('state: paused')
+    expect(input).toContain('[in progress] 实现登录接口')
+    expect(input).toContain('[done] 搭建项目脚手架')
+    expect(input).toContain('user: 让登录接口支持验证码')
+    expect(input).toContain('agent: 我已经搭好了登录路由，校验还没写')
+    expect(input).not.toContain('自动续轮的提示')
+    expect(input.endsWith('Output only the next prompt.')).toBe(true)
+    const logged = suggestedRecords(state.session.snapshotEvents()).at(-1)
+    expect(logged).toMatchObject({
+      route: { provider: 'current-route', model: 'current-model' },
+      maxTokens: 400,
+      inputBytes: Buffer.byteLength(input, 'utf8'),
+      basis: 'goal',
+      regenerate: false,
+      tier: 'standard',
+    })
+    expect(logged?.system).toBe(options.system)
+    expect(logged?.messages).toEqual(options.messages)
+  })
+
+  it('falls back to the template whenever the model round yields no usable prompt', async () => {
+    const template = renderSuggestion(offerOf({ ...IDLE, todos: OPEN }), '中文')
+    const cases: readonly [string, StreamChunk[]][] = [
+      ['an empty answer', reply('')],
+      ['a quoted nothing', reply('“”')],
+      ['an oversized answer', reply('长'.repeat(1501))],
+      ['a cut-off answer', [
+        { type: 'block-start', index: 0, blockType: 'text' },
+        { type: 'text-delta', index: 0, text: '先补完' },
+        { type: 'finish', reason: { kind: 'max-tokens' } },
+      ]],
+      ['a failed stream', [
+        { type: 'block-start', index: 0, blockType: 'text' },
+        { type: 'finish', reason: { kind: 'error', failure: { message: 'provider failed', code: 'SERVER' } } },
+      ]],
+    ]
+    for (const [label, script] of cases) {
+      const { ctx, sessionId } = await withState({ todos: OPEN }, { config: LLM, adapter: new RecordingAdapter(script) })
+      expect(await ctx.promptOptimizer.suggest({ sessionId, language: '中文' }, signal()), label).toEqual({
+        text: template, basis: 'todos', source: 'template',
+      })
+    }
+  })
+
+  it('falls back to the template when no model route resolves', async () => {
+    const { ctx, sessionId } = await withState({ todos: OPEN }, { config: LLM })
+
+    const result = await ctx.promptOptimizer.suggest({ sessionId, language: '中文' }, signal())
+
+    expect(result).toMatchObject({ basis: 'todos', source: 'template' })
+    expect(result.text).toContain('继续推进当前任务')
+    expect(suggestedRecords(ctx.sessions.get(sessionId)!.snapshotEvents())).toEqual([])
+  })
+
+  it('stays silent when the model refuses because the agent waits on the user', async () => {
+    const { ctx, sessionId } = await withState({ todos: OPEN }, { config: LLM, adapter: new RecordingAdapter(reply(NO_SUGGESTION_MARKER)) })
+
+    expect(await ctx.promptOptimizer.suggest({ sessionId }, signal())).toEqual({ text: '', skipped: true, skipReason: 'model-declined' })
+  })
+
+  it('names the offered suggestion on regenerate and returns a different one', async () => {
+    const first = new RecordingAdapter(reply(WRITTEN))
+    const state = await withState({ todos: OPEN }, { config: LLM, adapter: first })
+    const offered = await state.ctx.promptOptimizer.suggest({ sessionId: state.sessionId }, signal())
+
+    // The same answer again is a repeat, withheld; a different one is offered.
+    const again = await state.ctx.promptOptimizer.suggest({ sessionId: state.sessionId }, signal())
+    expect(again).toEqual({ text: '', skipped: true, skipReason: 'repeated' })
+
+    const other = new RecordingAdapter(reply('换个方向：先补集成测试，再回头写校验。'))
+    state.ctx.llm.registerAdapter(['other-route'], other)
+    state.session.append('request/header', {
+      header: { config: { provider: 'other-route', model: 'other-model' } }, reason: 'initial',
+    })
+    expect(inputOf(first.requests[0]!)).not.toContain('suggestion already offered')
+
+    const regenerated = await state.ctx.promptOptimizer.suggest({ sessionId: state.sessionId, regenerate: true }, signal())
+
+    expect(regenerated).toMatchObject({ text: '换个方向：先补集成测试，再回头写校验。', source: 'llm', provider: 'other-route' })
+    expect(inputOf(other.requests[0]!)).toContain(`--- suggestion already offered; write a meaningfully different one ---\n${offered.text}`)
+    expect(suggestedRecords(state.session.snapshotEvents()).at(-1)).toMatchObject({ regenerate: true })
+  })
+
+  it('propagates a caller abort instead of falling back', async () => {
+    const controller = new AbortController()
+    const { ctx, sessionId } = await withState({ todos: OPEN }, {
+      config: LLM, adapter: new RecordingAdapter(reply(WRITTEN), () => { controller.abort(new Error('stopped')) }),
+    })
+
+    await expect(ctx.promptOptimizer.suggest({ sessionId }, controller.signal)).rejects.toThrow('stopped')
   })
 })

@@ -1,7 +1,7 @@
 /** Compact composer trigger: starts one optimization round for the draft. */
 import { useEffect, useMemo, useState } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { Button, IconArchiveOutlineMedium, IconCheckOutlineMedium, IconChecklistOutlineMedium, IconCloseOutlineMedium, IconQuestionOutlineMedium, IconSparkleMedium, IconThinkOutlineMedium, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, IconArchiveOutlineMedium, IconCheckOutlineMedium, IconChecklistOutlineMedium, IconCloseOutlineMedium, IconQuestionOutlineMedium, IconRefreshOutlineMedium, IconSparkleMedium, IconThinkOutlineMedium, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
   PromptRoleRecommendation,
@@ -89,6 +89,8 @@ export interface OptimizeButtonActions {
   openContext: (sessionId: SessionId) => void
   /** Forget the suggestion this entry tagged for the Session; the entry empties the composer itself. */
   clearSuggestion: (sessionId: SessionId) => void
+  /** Ask the host for another suggestion; the composer swaps it in only while it still holds the offered one verbatim. */
+  regenerateSuggestion: (sessionId: SessionId) => Promise<void>
 }
 
 /** Inject face shared by the mount: round verbs plus the state hook sources. */
@@ -106,7 +108,7 @@ export type OptimizeButtonProps =
 
 /** Render the toolbar trigger; the preview panel owns everything after the click. */
 export function OptimizeButton(
-  { sessionId, useInput, inputActions, start, startQueued, startInterview, startInterviewQueued, startGoalInterview, startGoalInterviewQueued, loadRoles, recommendRoles, openLibrary, openContext, clearSuggestion, useOptimization, useSuggestion, t }: OptimizeButtonProps,
+  { sessionId, useInput, inputActions, start, startQueued, startInterview, startInterviewQueued, startGoalInterview, startGoalInterviewQueued, loadRoles, recommendRoles, openLibrary, openContext, clearSuggestion, regenerateSuggestion, useOptimization, useSuggestion, t }: OptimizeButtonProps,
 ) {
   const draft = useInput(input => input.draft)
   const rawQueue = useInput(input => input.queue)
@@ -115,6 +117,7 @@ export function OptimizeButton(
   const suggestion = useSuggestion(snapshot => snapshot[sessionId])
   // The tag follows the exact text the trigger wrote; the first edit makes the draft the user's own.
   const suggested = suggestion !== undefined && draft === suggestion.text
+  const [regenerating, setRegenerating] = useState(false)
   const [roles, setRoles] = useState<readonly PromptRoleSummary[]>([])
   const [recommendations, setRecommendations] = useState<readonly PromptRoleRecommendation[]>([])
   useEffect(() => {
@@ -175,6 +178,14 @@ export function OptimizeButton(
     if (item !== undefined) startGoalInterviewQueued(sessionId, item.id, item.text)
   }
 
+  const renew = (): void => {
+    setRegenerating(true)
+    void regenerateSuggestion(sessionId).then(
+      () => { setRegenerating(false) },
+      (error: unknown) => { void error; setRegenerating(false) },
+    )
+  }
+
   return (
     <Tooltip label={t(busy ? 'optimizing' : draftReady || queueReady ? 'optimize' : 'optimizeDisabled')} side="top" portal>
       <span className={css.triggerAnchor}>
@@ -182,6 +193,15 @@ export function OptimizeButton(
           <span className={css.suggestion} data-testid="suggestion-badge">
             <IconSparkleMedium size={14} />
             <span>{t('suggestionBadge')}</span>
+            {/* Only a model-written suggestion has another wording to offer. */}
+            {suggestion.source === 'llm' && (
+              <button
+                type="button" className={css.suggestionClear} aria-label={t('suggestionRegenerate')} data-testid="regenerate-suggestion"
+                disabled={regenerating} onClick={renew}
+              >
+                {regenerating ? <StateDot state="ongoing" /> : <IconRefreshOutlineMedium size={14} />}
+              </button>
+            )}
             <button
               type="button" className={css.suggestionClear} aria-label={t('suggestionClear')} data-testid="clear-suggestion"
               onClick={() => { inputActions.setDraft(''); clearSuggestion(sessionId) }}

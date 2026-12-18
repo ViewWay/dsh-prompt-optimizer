@@ -11,6 +11,9 @@ const ROLE_SLUG = /^[a-z0-9][a-z0-9-]*$/
 const ON = 'true'
 const OFF = 'false'
 
+/** Values the suggestion-source control offers; a stored value outside them is shown verbatim. */
+export const SUGGEST_MODES: readonly string[] = ['llm', 'template']
+
 /**
  * A boolean field staged as `true` or `false`. An empty draft clears the
  * field; any other text blocks the save.
@@ -33,6 +36,7 @@ function settingsBooleanField(field: string): SettingsFieldSpec {
 export interface PromptOptimizerFormState extends SettingsFormShell {
   defaultRole: SettingsFieldState
   autoSuggest: SettingsFieldState
+  suggestMode: SettingsFieldState
 }
 
 /** Registration-side form observable and edit callbacks. */
@@ -44,7 +48,7 @@ export interface PromptOptimizerFormInjected extends SettingsFormActions {
  * Stages default-role edits until the reader saves them. An empty draft clears
  * the override; the host's `PROMPT_OPTIMIZER_ROLE_NOT_FOUND` remains the
  * authority on whether a slug names a listed role. The next-step-suggestion
- * switch stages the same way over a boolean control.
+ * switch and source stage the same way over their own controls.
  */
 export class PromptOptimizerSettingsForm {
   private readonly form: SettingsFormModel<PromptOptimizerSettings>
@@ -58,11 +62,19 @@ export class PromptOptimizerSettingsForm {
         const role = text.trim()
         return role === '' ? { kind: 'clear' } : ROLE_SLUG.test(role) ? { kind: 'set', value: role } : undefined
       },
-    }, settingsBooleanField('autoSuggest')])
+    }, settingsBooleanField('autoSuggest'), {
+      ...settingsTextField('suggestMode'),
+      parse: (text) => {
+        const mode = text.trim()
+        if (mode === '') return { kind: 'clear' }
+        return SUGGEST_MODES.includes(mode) ? { kind: 'set', value: mode } : undefined
+      },
+    }])
     this.state = this.form.bind(() => ({
       ...this.form.shell(),
       defaultRole: this.form.field('defaultRole'),
       autoSuggest: this.form.field('autoSuggest'),
+      suggestMode: this.form.field('suggestMode'),
     }))
   }
 

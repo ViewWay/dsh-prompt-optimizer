@@ -71,6 +71,8 @@ import type {
   PromptRoleRecommendRequest,
   PromptRoleSummary,
   PromptSkipReason,
+  PromptSuggestBasis,
+  PromptSuggestMode,
   PromptSuggestRequest,
   PromptSuggestResult,
   PromptVerifyRequest,
@@ -110,8 +112,8 @@ import {
 import type { PromptRoleRef, RoundConditioning } from './meta-prompt.ts'
 import { recommendRoles as rankRoles } from './recommend.ts'
 import { classifyModelTier, declineToOptimize } from './model-tier.ts'
-import { decideSuggestion, renderSuggestion, skippedSuggestion } from './suggest.ts'
-import type { SuggestGoalView, SuggestStateInput, SuggestTodosView } from './suggest.ts'
+import { decideSuggestion, parseSuggestionResponse, recentExchange, renderSuggestion, skippedSuggestion, suggestionSystemPrompt, suggestionUserInput } from './suggest.ts'
+import type { SuggestExchangeLine, SuggestGoalView, SuggestOffer, SuggestStateInput, SuggestTodosView } from './suggest.ts'
 import { analyzeSections, analyzeSkills, estimateTokens } from './context-check.ts'
 import { isWithin, nearestExistingFile, plainMergeText, referenceOfDetail, splitPairSubject, stripReference } from './context-fix.ts'
 import { EVAL_MAX_SAMPLES, selectEvalSamples } from './eval-pack.ts'
@@ -237,6 +239,8 @@ declare module '@deepseek-ai/dsh-session/types' {
     'plugin:prompt-optimizer/distilled': PromptOptimizerDistilledEventData
     /** Log-only record of one confirmed context-doctor repair write. */
     'plugin:prompt-optimizer/context-fixed': PromptOptimizerContextFixedEventData
+    /** Log-only pre-dispatch record of one next-step suggestion model request. */
+    'plugin:prompt-optimizer/suggested': PromptOptimizerSuggestedEventData
   }
 }
 
@@ -349,6 +353,26 @@ export interface PromptOptimizerContextFixedEventData {
   readonly bytes: number
 }
 
+/** One next-step suggestion model request, recorded before it is dispatched. */
+export interface PromptOptimizerSuggestedEventData {
+  /** Exact auxiliary LLM route. */
+  readonly route: { readonly provider: string; readonly model: string }
+  /** Exact auxiliary system prompt. */
+  readonly system: string
+  /** Exact auxiliary message list: the framed goal, todo list, and exchange. */
+  readonly messages: Message[]
+  /** Exact auxiliary output-token cap. */
+  readonly maxTokens: number
+  /** UTF-8 byte size of the framed session state. */
+  readonly inputBytes: number
+  /** Session state the suggestion continues. */
+  readonly basis: PromptSuggestBasis
+  /** True when the round writes an alternative to an already offered suggestion. */
+  readonly regenerate: boolean
+  /** Capability tier of the round's route. */
+  readonly tier: ModelTier
+}
+
 /** One repair pending a confirming call, stored per session by the preview phase. */
 interface PendingContextFix {
   /** Fixable finding kind the repair addresses. */
@@ -435,6 +459,8 @@ export interface Config {
   readonly precedents: boolean
   /** Whether a next-step prompt may be offered when the agent stops with unfinished work. */
   readonly autoSuggest: boolean
+  /** How suggestion text is produced: `llm` drafts it with a model and falls back to the template; `template` assembles it without a model call. */
+  readonly suggestMode: PromptSuggestMode
   /** Optional absolute directory distillation writes `<name>/SKILL.md` into; defaults to the session project's `.dsh/skills`. */
   readonly distillDir?: string
 }
@@ -507,6 +533,10 @@ const SUGGESTION_MEMORY_SESSIONS = 64
  * an unregistered key simply reads as absent.
  */
 const SUGGESTION_PROJECTION_KEYS = ['todos', 'plan', 'inbox'] as unknown as ProjectionKeySelection
+/** Output-token cap of one suggestion round; a suggestion that needs more is cut off and discarded. */
+const SUGGESTION_MAX_OUTPUT_TOKENS = 400
+/** End-to-end deadline of one suggestion round: nobody is waiting on it, so a slow model yields to the template. */
+const SUGGESTION_TIMEOUT_MS = 8_000
 /**
  * Absolute path of the role library bundled inside this package (`roles/`),
  * used whenever the deployment configures no `rolesDir` of its own. Resolved
@@ -780,6 +810,12 @@ interface AgentRegistryLike { get(id: SessionId): object | undefined }
 /** Goal-service face the suggestion reads: the current goal of one exact live agent. */
 interface GoalServiceLike { get(agent: object): SuggestGoalView | undefined }
 
+/** What one suggestion model round produced. */
+type SuggestionRound =
+  | { readonly kind: 'written'; readonly text: string; readonly route: ModelSelectionRoute; readonly tier: ModelTier }
+  | { readonly kind: 'declined' }
+  | { readonly kind: 'fallback' }
+
 function sessionSelectionRoute(ctx: Context, session: Session | undefined): { provider: string; model: string } | undefined {
   if (session === undefined) return undefined
   const projections = ctx.get('sessionProjections')
@@ -1030,6 +1066,7 @@ export default class PromptOptimizer extends Service {
     metrics: z.boolean().default(true),
     precedents: z.boolean().default(true),
     autoSuggest: z.boolean().default(true),
+    suggestMode: z.union(['llm', 'template'] as const).default('llm'),
     distillDir: z.string(),
   })
 
@@ -1868,9 +1905,14 @@ export default class PromptOptimizer extends Service {
    * Offer the prompt the user is most likely to send next, or name why the
    * session deserves silence. Everything the decision needs is read on this
    * side — the todo list, the session goal, the inbox, and plan mode — so the
-   * client never mirrors it. A suggestion identical to the one already offered
-   * for the session is withheld until the user asks for another.
-   * @param request - session and the output language.
+   * client never mirrors it. With `suggestMode: 'llm'` a model drafts the text
+   * from the goal, the todo list, and the last messages; it may refuse when
+   * the agent waits on the user's own answer, and every other failure (no
+   * route, timeout, cut-off or unusable output) falls back to the template.
+   * A suggestion identical to the one already offered for the session is
+   * withheld.
+   * @param request - session, the output language, and whether another
+   * suggestion is asked for.
    * @param signal - caller cancellation.
    * @returns the suggestion with its source, or the skipped result.
    */
@@ -1879,12 +1921,17 @@ export default class PromptOptimizer extends Service {
     if (this.config.autoSuggest === false) return skippedSuggestion('disabled')
     const session = this.ctx.sessions.get(request.sessionId)
     if (session === undefined) return skippedSuggestion('session-unavailable')
-    const decision = decideSuggestion(this.suggestState(session))
+    const state = this.suggestState(session)
+    const decision = decideSuggestion(state)
     if (decision.kind === 'silence') return skippedSuggestion(decision.reason)
-    const text = renderSuggestion(decision, normalizeLanguage(request.language))
-    if (request.regenerate !== true && this.lastSuggestions.get(session.id) === text) {
-      return skippedSuggestion('repeated')
-    }
+    const language = normalizeLanguage(request.language)
+    const last = this.lastSuggestions.get(session.id)
+    const draft = this.config.suggestMode === 'template'
+      ? { kind: 'fallback' } as const
+      : await this.draftSuggestion(session, state, decision, language, request.regenerate === true ? last : undefined, signal)
+    if (draft.kind === 'declined') return skippedSuggestion('model-declined')
+    const text = draft.kind === 'written' ? draft.text : renderSuggestion(decision, language)
+    if (text === last) return skippedSuggestion('repeated')
     this.lastSuggestions.delete(session.id)
     this.lastSuggestions.set(session.id, text)
     while (this.lastSuggestions.size > SUGGESTION_MEMORY_SESSIONS) {
@@ -1892,7 +1939,109 @@ export default class PromptOptimizer extends Service {
       if (oldest === undefined) break
       this.lastSuggestions.delete(oldest)
     }
-    return { text, basis: decision.basis, source: 'template' }
+    return {
+      text,
+      basis: decision.basis,
+      source: draft.kind === 'written' ? 'llm' : 'template',
+      ...(draft.kind === 'written' ? { provider: draft.route.provider, model: draft.route.model, tier: draft.tier } : {}),
+    }
+  }
+
+  /**
+   * Run one suggestion model round over the framed session state. The request
+   * is logged before dispatch like every other round. Caller cancellation
+   * propagates; every other failure answers `fallback` instead of throwing,
+   * because nobody is waiting on a suggestion as an error.
+   * @param session - live session that stopped.
+   * @param state - projections read for the session; the complete todo list joins the input.
+   * @param offer - the state the suggestion continues.
+   * @param language - normalized output language.
+   * @param previous - suggestion already offered, when another one is asked for.
+   * @param signal - caller cancellation.
+   * @returns the written prompt with its route, a refusal, or a fallback.
+   */
+  private async draftSuggestion(
+    session: Session,
+    state: SuggestStateInput,
+    offer: SuggestOffer,
+    language: string | undefined,
+    previous: string | undefined,
+    signal: AbortSignal,
+  ): Promise<SuggestionRound> {
+    let route: { provider: string; model: string }
+    try {
+      route = resolveRoute(this.ctx, this.config, session, defaultModelRoute(this.ctx))
+    } catch {
+      signal.throwIfAborted()
+      return { kind: 'fallback' }
+    }
+    const tier = classifyModelTier(route.provider, route.model)
+    const input = suggestionUserInput({
+      goal: offer.goal,
+      todos: state.todos ?? [],
+      exchange: recentExchange(this.exchangeLines(session)),
+      ...(previous !== undefined ? { previous } : {}),
+    })
+    const system = suggestionSystemPrompt(language)
+    const messages: Message[] = [createUserMessage({
+      content: [{ type: 'text', text: input }],
+      source: { kind: 'dsh-prompt-optimizer' },
+    })]
+    appendPluginRecord(session, 'plugin:prompt-optimizer/suggested', {
+      route,
+      system,
+      messages,
+      maxTokens: SUGGESTION_MAX_OUTPUT_TOKENS,
+      inputBytes: Buffer.byteLength(input, 'utf8'),
+      basis: offer.basis,
+      regenerate: previous !== undefined,
+      tier,
+    })
+    try {
+      using callDeadline = deadline(signal, SUGGESTION_TIMEOUT_MS, 'PROMPT_OPTIMIZER_SUGGEST_TIMEOUT')
+      const call = await this.ctx.llm.prepareCall({ ...route, maxTokens: SUGGESTION_MAX_OUTPUT_TOKENS }, callDeadline.signal)
+      const assembler = new BlockAssembler()
+      for await (const chunk of call.stream({
+        ...call.config,
+        messages,
+        system,
+        sessionId: session.id,
+        signal: callDeadline.signal,
+      })) {
+        callDeadline.signal.throwIfAborted()
+        assembler.push(chunk)
+      }
+      callDeadline.signal.throwIfAborted()
+      terminalFinish(assembler.finish)
+      // The token cap cut the response off mid-sentence; the template is the better prompt.
+      if (assembler.finish.kind === 'max-tokens') return { kind: 'fallback' }
+      const draft = parseSuggestionResponse(responseText(assembler.blocks()))
+      return draft.kind === 'text'
+        ? { kind: 'written', text: draft.text, route, tier }
+        : draft.kind === 'declined' ? draft : { kind: 'fallback' }
+    } catch {
+      signal.throwIfAborted()
+      return { kind: 'fallback' }
+    }
+  }
+
+  /**
+   * Quote the human-typed and agent text messages of one session, oldest
+   * first. Injected reminders, automatic goal rounds, and tool traffic are not
+   * part of the exchange the user reads, so they stay out.
+   * @param session - live session that stopped.
+   * @returns every user and agent text message of the session, in order.
+   */
+  private exchangeLines(session: Session): readonly SuggestExchangeLine[] {
+    const lines: SuggestExchangeLine[] = []
+    for (const event of session.snapshotEvents()) {
+      if (event.type === 'user/message') {
+        if (event.data.source.kind === 'user') lines.push({ role: 'user', text: responseText(event.data.content) })
+      } else if (event.type === 'assistant/message') {
+        lines.push({ role: 'agent', text: responseText(event.data.message.content) })
+      }
+    }
+    return lines.filter(line => line.text !== '')
   }
 
   /**

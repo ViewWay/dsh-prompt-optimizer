@@ -46,4 +46,5 @@
   cursor: pointer;
 }
 .suggestionClear:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.suggestionClear:disabled { cursor: default; opacity: 0.6; }
 .suggestionClear:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }

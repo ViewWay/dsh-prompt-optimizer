@@ -159,8 +159,13 @@ async function fixture(
     scope: () => ({
       get: (name: string) => name === 'conversation' ? {
         input: {
+          for: () => ({ state: { getSnapshot: () => ({ draft: draft.get() }) } }),
           requestDraftInitialization: (binding: { sessionId: SessionId }, options: Omit<StubFill, 'sessionId'>) => {
             fills.push({ sessionId: binding.sessionId, ...options })
+            if (options.whenDraftExists === 'replace') {
+              draft.set(options.prompt ?? '')
+              return 'applied'
+            }
             if (draft.get() !== '') return 'preserved'
             draft.set(options.prompt ?? '')
             return 'applied'
@@ -210,6 +215,7 @@ type MountedActions = {
   submitInterview: (sessionId: SessionId) => void
   skipInterview: (sessionId: SessionId) => void
   clearSuggestion: (sessionId: SessionId) => void
+  regenerateSuggestion: (sessionId: SessionId) => Promise<void>
   cancel: (sessionId: SessionId) => void
   hooks: {
     optimization: { getSnapshot(): OptimizationSnapshot; subscribe(listener: () => void): () => void }
@@ -903,4 +909,55 @@ it('suggests the next step: stops asking once the plugin unmounts', async () => 
     vi.useRealTimers()
     await b.ctx.fiber.dispose()
   }
+})
+
+/** A model-written suggestion, as the host reports it after an llm round. */
+const WRITTEN = { text: '先把登录接口的验证码校验补完，再跑一遍登录相关的测试。', basis: 'todos', source: 'llm' } as const
+
+it('suggests the next step: swaps a model-written suggestion for another only while the composer still holds it verbatim', async () => {
+  const answers = [WRITTEN, { ...WRITTEN, text: '换个方向：先补集成测试，再回头写校验。' }]
+  const suggest = vi.fn(async () => ({ ok: true as const, value: answers.shift() ?? answers[0] }))
+  await withTrigger({ suggest }, async (b) => {
+    await stopViewedSession(b)
+    expect(offeredSuggestions(b)[SESSION]).toEqual(WRITTEN)
+
+    await actionsOf(b.ctx).regenerateSuggestion(SESSION)
+
+    expect(suggest).toHaveBeenLastCalledWith(
+      { sessionId: SESSION, regenerate: true, language: expect.stringMatching(/^English /) }, expect.any(AbortSignal),
+    )
+    expect(b.sessions.fills.at(-1)).toEqual({
+      sessionId: SESSION, prompt: '换个方向：先补集成测试，再回头写校验。', whenDraftExists: 'replace',
+    })
+    expect(b.sessions.draft.get()).toBe('换个方向：先补集成测试，再回头写校验。')
+    expect(offeredSuggestions(b)[SESSION]).toMatchObject({ text: '换个方向：先补集成测试，再回头写校验。', source: 'llm' })
+  })
+})
+
+it('suggests the next step: leaves an edited draft alone when another suggestion is asked for', async () => {
+  const answers = [WRITTEN, { ...WRITTEN, text: '另一条建议' }]
+  const suggest = vi.fn(async () => ({ ok: true as const, value: answers.shift() ?? WRITTEN }))
+  await withTrigger({ suggest }, async (b) => {
+    await stopViewedSession(b)
+    b.sessions.draft.set('我自己改过的话')
+
+    await actionsOf(b.ctx).regenerateSuggestion(SESSION)
+
+    expect(b.sessions.fills.filter(fill => fill.whenDraftExists === 'replace')).toEqual([])
+    expect(b.sessions.draft.get()).toBe('我自己改过的话')
+    expect(offeredSuggestions(b)).toEqual({})
+  })
+})
+
+it('suggests the next step: keeps the offered suggestion when the host withholds another', async () => {
+  const answers: unknown[] = [WRITTEN, { text: '', skipped: true, skipReason: 'repeated' }]
+  const suggest = vi.fn(async () => ({ ok: true as const, value: answers.shift() }))
+  await withTrigger({ suggest }, async (b) => {
+    await stopViewedSession(b)
+
+    await actionsOf(b.ctx).regenerateSuggestion(SESSION)
+
+    expect(b.sessions.fills.filter(fill => fill.whenDraftExists === 'replace')).toEqual([])
+    expect(offeredSuggestions(b)[SESSION]).toMatchObject({ text: WRITTEN.text })
+  })
 })

@@ -558,7 +558,12 @@ export interface PromptOptimizerSettings {
   readonly defaultRole?: string
   /** Whether a next-step prompt is offered when the agent stops with unfinished work; absent means on. */
   readonly autoSuggest?: boolean
+  /** How the suggestion is written: `llm` has a model draft it with the template as fallback; `template` assembles it without a model call. Absent means `llm`. */
+  readonly suggestMode?: PromptSuggestMode
 }
+
+/** How a next-step suggestion's text is produced. */
+export type PromptSuggestMode = 'llm' | 'template'
 
 /**
  * Kind of one local metric row. Host-written kinds record what a round did
