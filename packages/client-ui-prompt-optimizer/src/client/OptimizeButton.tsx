@@ -1,7 +1,7 @@
 /** Compact composer trigger: starts one optimization round for the draft. */
 import { useEffect, useMemo, useState } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { Button, IconArchiveOutlineMedium, IconCheckOutlineMedium, IconChecklistOutlineMedium, IconCloseOutlineMedium, IconQuestionOutlineMedium, IconRefreshOutlineMedium, IconSparkleMedium, IconThinkOutlineMedium, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, IconArchiveOutlineMedium, IconCheckOutlineMedium, IconChecklistOutlineMedium, IconCloseOutlineMedium, IconQuestionOutlineMedium, IconRefreshOutlineMedium, IconSparkleMedium, IconThinkOutlineMedium, ShortcutKeys, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
   PromptRoleRecommendation,
@@ -15,6 +15,19 @@ import css from './OptimizeButton.module.css'
 export interface QueueItemPreview {
   readonly id: QueueItemId
   readonly text: string
+}
+
+/** Longest waiting suggestion the hover preview quotes in full. */
+const PREVIEW_MAX_CHARS = 500
+
+/**
+ * The hover preview of a waiting suggestion: the composer shows one line of
+ * it, so the tag quotes its head when it runs long.
+ * @param text - complete suggestion.
+ * @returns the text, or its head followed by an ellipsis.
+ */
+function previewOf(text: string): string {
+  return text.length > PREVIEW_MAX_CHARS ? `${text.slice(0, PREVIEW_MAX_CHARS)}…` : text
 }
 
 /**
@@ -87,9 +100,9 @@ export interface OptimizeButtonActions {
   openLibrary: (sessionId: SessionId, insert: (text: string) => void) => void
   /** Open the deterministic context-checkup panel for the Session. */
   openContext: (sessionId: SessionId) => void
-  /** Forget the suggestion this entry tagged for the Session; the entry empties the composer itself. */
+  /** Forget the suggestion waiting in the Session's composer; its prediction line and tag go with it. */
   clearSuggestion: (sessionId: SessionId) => void
-  /** Ask the host for another suggestion; the composer swaps it in only while it still holds the offered one verbatim. */
+  /** Ask the host for another suggestion; it replaces the waiting one only while that one still waits. */
   regenerateSuggestion: (sessionId: SessionId) => Promise<void>
 }
 
@@ -115,8 +128,8 @@ export function OptimizeButton(
   const queued = useMemo(() => queuePreviews(rawQueue), [rawQueue])
   const busy = useOptimization(snapshot => snapshot[sessionId]?.phase === 'running')
   const suggestion = useSuggestion(snapshot => snapshot[sessionId])
-  // The tag follows the exact text the trigger wrote; the first edit makes the draft the user's own.
-  const suggested = suggestion !== undefined && draft === suggestion.text
+  // The tag follows a waiting prediction; once Tab or the tag accepts it, the draft is the user's own.
+  const suggested = suggestion !== undefined
   const [regenerating, setRegenerating] = useState(false)
   const [roles, setRoles] = useState<readonly PromptRoleSummary[]>([])
   const [recommendations, setRecommendations] = useState<readonly PromptRoleRecommendation[]>([])
@@ -191,8 +204,16 @@ export function OptimizeButton(
       <span className={css.triggerAnchor}>
         {suggested && (
           <span className={css.suggestion} data-testid="suggestion-badge">
-            <IconSparkleMedium size={14} />
-            <span>{t('suggestionBadge')}</span>
+            <Tooltip label={previewOf(suggestion.text)} side="top" maxWidth={360} portal>
+              <button
+                type="button" className={css.suggestionAccept} aria-label={t('suggestionAccept')} data-testid="accept-suggestion"
+                onClick={() => { clearSuggestion(sessionId); inputActions.setDraft(suggestion.text) }}
+              >
+                <IconSparkleMedium size={14} />
+                <span>{t('suggestionBadge')}</span>
+                <ShortcutKeys keys={['Tab']} />
+              </button>
+            </Tooltip>
             {/* Only a model-written suggestion has another wording to offer. */}
             {suggestion.source === 'llm' && (
               <button
@@ -204,7 +225,7 @@ export function OptimizeButton(
             )}
             <button
               type="button" className={css.suggestionClear} aria-label={t('suggestionClear')} data-testid="clear-suggestion"
-              onClick={() => { inputActions.setDraft(''); clearSuggestion(sessionId) }}
+              onClick={() => { clearSuggestion(sessionId) }}
             >
               <IconCloseOutlineMedium size={14} />
             </button>

@@ -14,6 +14,7 @@ import { apply as hostApply } from '../src/index.ts'
 import { OptimizeButton } from '../src/client/OptimizeButton.tsx'
 import { PreviewPanel } from '../src/client/PreviewPanel.tsx'
 import { QueueItemOptimizeEntry } from '../src/client/QueueItemOptimizeEntry.tsx'
+import { SuggestionPlaceholder } from '../src/client/SuggestionPlaceholder.tsx'
 import {
   PromptOptimizerSettings, type PromptOptimizerSettingsInjected, type PromptOptimizerSettingsProps,
 } from '../src/client/PromptOptimizerSettings.tsx'
@@ -84,16 +85,15 @@ interface StubRow { readonly id: SessionId; readonly retainedBy: { readonly main
 /** Lifecycle snapshot of the one session the sessions stub serves. */
 interface StubView { readonly running: boolean; readonly subagent: { readonly address: string } | null }
 
-/** One composer write the conversation stub received. */
-interface StubFill { readonly sessionId: SessionId; readonly prompt?: string; readonly whenDraftExists?: string }
+/** Composer state of the one session the conversation stub serves: the input machine's published snapshot. */
+interface StubComposer { readonly draft: string; readonly attachmentIds: readonly string[] }
 
 /** Knobs the stubs expose to the suggestion-trigger tests. */
 interface StubSessions {
   readonly view: ReturnType<typeof observable<StubView>>
   readonly rows: ReturnType<typeof observable<Record<string, StubRow>>>
   readonly pending: ReturnType<typeof observable<ReadonlySet<SessionId>>>
-  readonly fills: StubFill[]
-  readonly draft: { get(): string; set(text: string): void }
+  readonly composer: ReturnType<typeof observable<StubComposer>>
 }
 
 async function fixture(
@@ -115,12 +115,7 @@ async function fixture(
   const view = observable<StubView>({ running: false, subagent: null })
   const rows = observable<Record<string, StubRow>>({})
   const pending = observable<ReadonlySet<SessionId>>(new Set())
-  const fills: StubFill[] = []
-  const draft = {
-    text: '',
-    get(): string { return this.text },
-    set(text: string): void { this.text = text },
-  }
+  const composer = observable<StubComposer>({ draft: '', attachmentIds: [] })
   ctx.provide('uiSession', {
     registerPendingInteraction:
       <T extends { key: string }>(precedence: (interaction: T) => number) =>
@@ -157,21 +152,7 @@ async function fixture(
       return binding
     },
     scope: () => ({
-      get: (name: string) => name === 'conversation' ? {
-        input: {
-          for: () => ({ state: { getSnapshot: () => ({ draft: draft.get() }) } }),
-          requestDraftInitialization: (binding: { sessionId: SessionId }, options: Omit<StubFill, 'sessionId'>) => {
-            fills.push({ sessionId: binding.sessionId, ...options })
-            if (options.whenDraftExists === 'replace') {
-              draft.set(options.prompt ?? '')
-              return 'applied'
-            }
-            if (draft.get() !== '') return 'preserved'
-            draft.set(options.prompt ?? '')
-            return 'applied'
-          },
-        },
-      } : undefined,
+      get: (name: string) => name === 'conversation' ? { input: { for: () => ({ state: composer }) } } : undefined,
     }),
   } as never)
   let settings: Record<string, unknown> | undefined
@@ -189,6 +170,7 @@ async function fixture(
   await ctx.plugin(SlotRegistry)
   ctx.slots.register({ name: 'root', children: {
     'conversation.input.right': { kind: 'list', scope: 'session' },
+    'conversation.input.placeholder': { kind: 'chain', scope: 'session', inline: true },
     ...(declareQueueSlot ? { 'conversation.input.dock.queue.item': { kind: 'list', scope: 'session' } } : {}),
     'conversation.composer': { kind: 'chain', scope: 'session' },
     'plugins.bundle.config': { kind: 'keyed', scope: 'root' },
@@ -196,7 +178,7 @@ async function fixture(
   () => null)
   return {
     ctx, unmount, published, round,
-    sessions: { view, rows, pending, fills, draft } satisfies StubSessions,
+    sessions: { view, rows, pending, composer } satisfies StubSessions,
     setSettings: (next: Record<string, unknown> | undefined): void => { settings = next },
   }
 }
@@ -800,6 +782,9 @@ it('opens the checkup panel, runs the deterministic scan, and closes cleanly', a
 /** What the stub host answers for a session that stopped with open work. */
 const SUGGESTION = { text: '继续推进当前任务，待办清单里还有 2 项未完成：', basis: 'todos', source: 'template' } as const
 
+/** A second session, to prove a placeholder entry answers for its own session only. */
+const OTHER = 'session-2' as SessionId
+
 type Mounted = Awaited<ReturnType<typeof fixture>>
 
 /** Show the stub session in the main view, let it run, stop it, and wait out the settle time. */
@@ -825,25 +810,36 @@ async function withTrigger(remoteExtra: Record<string, unknown>, body: (b: Mount
 
 const offeredSuggestions = (b: Mounted): SuggestionSnapshot => actionsOf(b.ctx).hooks.suggestion.getSnapshot()
 
-it('suggests the next step: asks the host once the viewed session stops, fills the empty composer, and tags the text', async () => {
+/** Placeholder entries alive for waiting suggestions: one prediction line per session that has one. */
+const placeholderEntries = (b: Mounted) => b.ctx.slots.entries('conversation.input.placeholder')
+  .filter(entry => entry.component === SuggestionPlaceholder)
+
+/** What each live placeholder entry elects for one session: its id when the entry answers for it, null when it passes. */
+const elects = (b: Mounted, sessionId: SessionId): unknown[] =>
+  placeholderEntries(b).map(entry => (entry.select as (owner: { sessionId: SessionId }) => unknown)({ sessionId }))
+
+it('suggests the next step: asks the host once the viewed session stops, and parks the prediction in the empty composer', async () => {
   const suggest = vi.fn(async () => ({ ok: true as const, value: SUGGESTION }))
   await withTrigger({ suggest }, async (b) => {
     await stopViewedSession(b)
 
     expect(suggest).toHaveBeenCalledExactlyOnceWith({ sessionId: SESSION, language: expect.stringMatching(/^English /) }, expect.any(AbortSignal))
-    expect(b.sessions.fills).toEqual([{ sessionId: SESSION, prompt: SUGGESTION.text, whenDraftExists: 'keep' }])
     expect(offeredSuggestions(b)[SESSION]).toEqual(SUGGESTION)
+    // The prediction is the composer's placeholder; the draft stays the user's to write.
+    expect(elects(b, SESSION)).toEqual([SESSION])
+    expect(elects(b, OTHER)).toEqual([null])
+    expect(b.sessions.composer.getSnapshot().draft).toBe('')
   })
 })
 
-it('suggests the next step: stays out of the composer when the host answers with silence', async () => {
+it('suggests the next step: registers nothing when the host answers with silence', async () => {
   const suggest = vi.fn(async () => ({ ok: true as const, value: { text: '', skipped: true, skipReason: 'goal-armed' } }))
   await withTrigger({ suggest }, async (b) => {
     await stopViewedSession(b)
 
     expect(suggest).toHaveBeenCalledOnce()
-    expect(b.sessions.fills).toEqual([])
     expect(offeredSuggestions(b)).toEqual({})
+    expect(placeholderEntries(b)).toEqual([])
   })
 })
 
@@ -870,12 +866,20 @@ it('suggests the next step: never asks for a session that awaits the user or a d
 it('suggests the next step: leaves a taken composer alone and publishes nothing', async () => {
   const suggest = vi.fn(async () => ({ ok: true as const, value: SUGGESTION }))
   await withTrigger({ suggest }, async (b) => {
-    b.sessions.draft.set('我自己写下的话')
+    b.sessions.composer.set({ draft: '我自己写下的话', attachmentIds: [] })
     await stopViewedSession(b)
 
-    expect(b.sessions.fills).toEqual([{ sessionId: SESSION, prompt: SUGGESTION.text, whenDraftExists: 'keep' }])
-    expect(b.sessions.draft.get()).toBe('我自己写下的话')
     expect(offeredSuggestions(b)).toEqual({})
+    expect(placeholderEntries(b)).toEqual([])
+    expect(b.sessions.composer.getSnapshot().draft).toBe('我自己写下的话')
+
+    // An attachment takes the composer as surely as text does.
+    b.sessions.composer.set({ draft: '', attachmentIds: ['file-1'] })
+    b.sessions.view.set({ running: true, subagent: null })
+    await stopViewedSession(b)
+    expect(suggest).toHaveBeenCalledTimes(2)
+    expect(offeredSuggestions(b)).toEqual({})
+    expect(placeholderEntries(b)).toEqual([])
   })
 })
 
@@ -884,27 +888,49 @@ it('suggests the next step: forgets the suggestion once the session runs again, 
   await withTrigger({ suggest }, async (b) => {
     await stopViewedSession(b)
     expect(offeredSuggestions(b)[SESSION]).toEqual(SUGGESTION)
+    expect(elects(b, SESSION)).toEqual([SESSION])
 
     b.sessions.view.set({ running: true, subagent: null })
     expect(offeredSuggestions(b)).toEqual({})
+    expect(placeholderEntries(b)).toEqual([])
 
     await stopViewedSession(b)
+    expect(elects(b, SESSION)).toEqual([SESSION])
     actionsOf(b.ctx).clearSuggestion(SESSION)
     expect(offeredSuggestions(b)).toEqual({})
+    expect(placeholderEntries(b)).toEqual([])
   })
 })
 
-it('suggests the next step: stops asking once the plugin unmounts', async () => {
+it('suggests the next step: retires the prediction once the user writes into the composer', async () => {
+  const suggest = vi.fn(async () => ({ ok: true as const, value: SUGGESTION }))
+  await withTrigger({ suggest }, async (b) => {
+    await stopViewedSession(b)
+    expect(elects(b, SESSION)).toEqual([SESSION])
+
+    b.sessions.composer.set({ draft: '我', attachmentIds: [] })
+
+    expect(offeredSuggestions(b)).toEqual({})
+    expect(placeholderEntries(b)).toEqual([])
+    expect(b.sessions.composer.getSnapshot().draft).toBe('我')
+  })
+})
+
+it('suggests the next step: withdraws its placeholder entry and stops asking once the plugin unmounts', async () => {
   const suggest = vi.fn(async () => ({ ok: true as const, value: SUGGESTION }))
   const b = await fixture(undefined, undefined, true, { suggest })
   vi.useFakeTimers()
   try {
     const fiber = b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptOptimizer(ctx, REMOTE) })
     await fiber
+    await stopViewedSession(b)
+    expect(elects(b, SESSION)).toEqual([SESSION])
+
     await fiber.dispose()
+    expect(b.ctx.slots.entries('conversation.input.placeholder')).toHaveLength(0)
 
     await stopViewedSession(b)
-    expect(suggest).not.toHaveBeenCalled()
+    expect(suggest).toHaveBeenCalledOnce()
   } finally {
     vi.useRealTimers()
     await b.ctx.fiber.dispose()
@@ -914,7 +940,7 @@ it('suggests the next step: stops asking once the plugin unmounts', async () => 
 /** A model-written suggestion, as the host reports it after an llm round. */
 const WRITTEN = { text: '先把登录接口的验证码校验补完，再跑一遍登录相关的测试。', basis: 'todos', source: 'llm' } as const
 
-it('suggests the next step: swaps a model-written suggestion for another only while the composer still holds it verbatim', async () => {
+it('suggests the next step: swaps a model-written suggestion for another while it still waits', async () => {
   const answers = [WRITTEN, { ...WRITTEN, text: '换个方向：先补集成测试，再回头写校验。' }]
   const suggest = vi.fn(async () => ({ ok: true as const, value: answers.shift() ?? answers[0] }))
   await withTrigger({ suggest }, async (b) => {
@@ -926,30 +952,29 @@ it('suggests the next step: swaps a model-written suggestion for another only wh
     expect(suggest).toHaveBeenLastCalledWith(
       { sessionId: SESSION, regenerate: true, language: expect.stringMatching(/^English /) }, expect.any(AbortSignal),
     )
-    expect(b.sessions.fills.at(-1)).toEqual({
-      sessionId: SESSION, prompt: '换个方向：先补集成测试，再回头写校验。', whenDraftExists: 'replace',
-    })
-    expect(b.sessions.draft.get()).toBe('换个方向：先补集成测试，再回头写校验。')
     expect(offeredSuggestions(b)[SESSION]).toMatchObject({ text: '换个方向：先补集成测试，再回头写校验。', source: 'llm' })
+    // The replacement waits in the same placeholder entry; the draft is still untouched.
+    expect(elects(b, SESSION)).toEqual([SESSION])
+    expect(b.sessions.composer.getSnapshot().draft).toBe('')
   })
 })
 
-it('suggests the next step: leaves an edited draft alone when another suggestion is asked for', async () => {
-  const answers = [WRITTEN, { ...WRITTEN, text: '另一条建议' }]
-  const suggest = vi.fn(async () => ({ ok: true as const, value: answers.shift() ?? WRITTEN }))
+it('suggests the next step: asks for nothing once the user has written over the waiting suggestion', async () => {
+  const suggest = vi.fn(async () => ({ ok: true as const, value: WRITTEN }))
   await withTrigger({ suggest }, async (b) => {
     await stopViewedSession(b)
-    b.sessions.draft.set('我自己改过的话')
+    b.sessions.composer.set({ draft: '我自己改过的话', attachmentIds: [] })
 
     await actionsOf(b.ctx).regenerateSuggestion(SESSION)
 
-    expect(b.sessions.fills.filter(fill => fill.whenDraftExists === 'replace')).toEqual([])
-    expect(b.sessions.draft.get()).toBe('我自己改过的话')
+    expect(suggest).toHaveBeenCalledOnce()
     expect(offeredSuggestions(b)).toEqual({})
+    expect(placeholderEntries(b)).toEqual([])
+    expect(b.sessions.composer.getSnapshot().draft).toBe('我自己改过的话')
   })
 })
 
-it('suggests the next step: keeps the offered suggestion when the host withholds another', async () => {
+it('suggests the next step: keeps the waiting suggestion when the host withholds another', async () => {
   const answers: unknown[] = [WRITTEN, { text: '', skipped: true, skipReason: 'repeated' }]
   const suggest = vi.fn(async () => ({ ok: true as const, value: answers.shift() }))
   await withTrigger({ suggest }, async (b) => {
@@ -957,7 +982,8 @@ it('suggests the next step: keeps the offered suggestion when the host withholds
 
     await actionsOf(b.ctx).regenerateSuggestion(SESSION)
 
-    expect(b.sessions.fills.filter(fill => fill.whenDraftExists === 'replace')).toEqual([])
     expect(offeredSuggestions(b)[SESSION]).toMatchObject({ text: WRITTEN.text })
+    expect(elects(b, SESSION)).toEqual([SESSION])
+    expect(b.sessions.composer.getSnapshot().draft).toBe('')
   })
 })

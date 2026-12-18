@@ -1,7 +1,7 @@
 /**
- * Next-step suggestion: the per-session state the composer entry shows, and
- * the idle trigger that asks the host for a suggestion and fills the empty
- * composer with it.
+ * Next-step suggestion: the per-session state of a prediction waiting in the
+ * empty composer for Tab, and the idle trigger that asks the host for one
+ * once the agent stops.
  * @module @yimiliya/dsh-client-ui-prompt-optimizer/client
  */
 
@@ -9,9 +9,9 @@ import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PromptSuggestBasis, PromptSuggestResult, PromptSuggestSource } from '@yimiliya/dsh-prompt-optimizer/types'
 
-/** One suggestion sitting untouched in a session's composer. */
+/** One suggestion waiting in a session's empty composer for Tab to accept. */
 export interface SuggestionState {
-  /** Complete prompt text the composer holds. */
+  /** Complete prompt text that becomes the draft once accepted. */
   readonly text: string
   /** Session state the suggestion continues. */
   readonly basis: PromptSuggestBasis
@@ -52,13 +52,11 @@ export interface SuggestionTriggerDeps {
    * @param sessionId - session that stopped.
    * @param signal - cancelled when the request is superseded. */
   readonly request: (sessionId: SessionId, signal: AbortSignal) => Promise<PromptSuggestResult>
-  /** Put `text` into the session's composer when it is empty.
-   * @param target - viewed session whose composer receives the text.
-   * @param text - complete suggestion.
-   * @returns whether the composer adopted the text. */
-  readonly fill: (target: SuggestionTarget, text: string) => boolean
-  /** Publish one suggestion for the composer entry.
-   * @param sessionId - session whose composer holds the text.
+  /** Whether the session's composer holds nothing of the user's own, so a suggestion may wait there for Tab.
+   * @param target - viewed session whose composer is inspected. */
+  readonly vacant: (target: SuggestionTarget) => boolean
+  /** Publish one suggestion to wait in the session's empty composer.
+   * @param sessionId - session whose composer shows the prediction.
    * @param state - the offered suggestion. */
   readonly offered: (sessionId: SessionId, state: SuggestionState) => void
   /** Drop one session's suggestion, because the session runs again.
@@ -84,10 +82,11 @@ export function createSuggestionStore(): SnapshotStore<SuggestionSnapshot> {
 
 /**
  * Follow the viewed session and, each time it stops running, ask the host
- * for its next-step prompt once the stop has settled; an accepted suggestion
- * fills the empty composer and is published to the composer entry. A session
- * that is idle when it comes into view gets nothing — only a stop the trigger
- * witnessed counts, so opening an old session never puts words in the box.
+ * for its next-step prompt once the stop has settled; an answer for a session
+ * whose composer is still empty is published, and waits there as a prediction
+ * until Tab accepts it. A session that is idle when it comes into view gets
+ * nothing — only a stop the trigger witnessed counts, so opening an old
+ * session never puts words in the box.
  * @param deps - the viewed session and everything the trigger does with it.
  * @returns the disposer releasing every subscription, timer, and request.
  */
@@ -135,16 +134,9 @@ export function createSuggestionTrigger(deps: SuggestionTriggerDeps): () => void
     // The wire type makes these optional only so a skip can omit them.
     if (result.basis === undefined || result.source === undefined) return
     if (deps.viewed() !== stopped || stopped.session.getSnapshot().running) return
-    let adopted = false
-    try {
-      adopted = deps.fill(stopped, result.text)
-    } catch (failure) {
-      deps.warn(`prompt optimizer: filling the composer with a suggestion failed: ${failure instanceof Error ? failure.message : String(failure)}`)
-      return
-    }
-    if (adopted) {
-      deps.offered(stopped.sessionId, { text: result.text, basis: result.basis, source: result.source })
-    }
+    // Text of the user's own outranks anything the host would put beside it.
+    if (!deps.vacant(stopped)) return
+    deps.offered(stopped.sessionId, { text: result.text, basis: result.basis, source: result.source })
   }
 
   const schedule = (stopped: SuggestionTarget): void => {

@@ -8,7 +8,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
-import type { ComposerChainProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { ComposerChainProps, InputPlaceholderOwnerProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
   PromptCandidatesResult,
@@ -38,7 +38,9 @@ import { PromptOptimizerSettingsForm } from './settings-form.ts'
 import { ContextPanel } from './ContextPanel.tsx'
 import { createOptimizationStore, PromptContextPreview, PromptLibraryPreview, PromptOptimizationPreview } from './optimization.ts'
 import type { QueueItemId } from './optimization.ts'
+import { SuggestionPlaceholder } from './SuggestionPlaceholder.tsx'
 import { createSuggestionStore, createSuggestionTrigger } from './suggestion.ts'
+import type { SuggestionState } from './suggestion.ts'
 import { en, NS, zh } from './locales.ts'
 
 export const inject = ['remote', 'uiSession', 'sessions', 'slots', 'locale', 'configForms']
@@ -108,47 +110,28 @@ function viewedBinding(sessions: Context['sessions']): SessionBinding | undefine
 }
 
 /**
- * Put a suggestion into the viewed session's composer when it is empty. The
- * conversation service owns the write: `keep` leaves a taken draft alone and
- * a pending submission blocks the write, so typing never loses text.
+ * The live input machine of one session's composer, when the conversation
+ * service serves it.
  * @param sessions - client sessions service.
- * @param sessionId - session whose composer receives the text.
- * @param text - complete suggestion.
- * @returns whether the composer adopted the text.
+ * @param sessionId - session whose composer is read.
+ * @returns the session input facade, or undefined.
  */
-function fillComposer(sessions: Context['sessions'], sessionId: SessionId, text: string): boolean {
-  const binding = viewedBinding(sessions)
-  if (binding === undefined || binding.sessionId !== sessionId) return false
-  const conversation = sessions.scope(sessionId)?.get('conversation')
-  if (conversation === undefined) return false
-  try {
-    return conversation.input.requestDraftInitialization(binding, { prompt: text, whenDraftExists: 'keep' }) === 'applied'
-  } catch {
-    return false
-  }
+function sessionInput(sessions: Context['sessions'], sessionId: SessionId) {
+  const scope = sessions.scope(sessionId)
+  const conversation = scope?.get('conversation')
+  return scope === undefined || conversation === undefined ? undefined : conversation.input.for(scope)
 }
 
 /**
- * Swap one suggestion for another, and only while the composer still holds
- * the first verbatim: a draft the user already edited is left alone.
- * @param sessions - client sessions service.
- * @param sessionId - session whose composer holds the suggestion.
- * @param expected - text the composer must still hold.
- * @param text - the replacement suggestion.
- * @returns whether the composer adopted the replacement.
+ * Whether a composer holds nothing of the user's own: no draft text and no
+ * attachment. A suggestion waits only in such a composer, and the first text
+ * the user types retires it.
+ * @param input - live input facade of the session's composer; undefined reads as taken.
  */
-function replaceComposer(sessions: Context['sessions'], sessionId: SessionId, expected: string, text: string): boolean {
-  const binding = viewedBinding(sessions)
-  if (binding === undefined || binding.sessionId !== sessionId) return false
-  const scope = sessions.scope(sessionId)
-  const conversation = scope?.get('conversation')
-  if (scope === undefined || conversation === undefined) return false
-  try {
-    if (conversation.input.for(scope).state.getSnapshot().draft !== expected) return false
-    return conversation.input.requestDraftInitialization(binding, { prompt: text, whenDraftExists: 'replace' }) === 'applied'
-  } catch {
-    return false
-  }
+function composerVacant(input: ReturnType<typeof sessionInput>): boolean {
+  if (input === undefined) return false
+  const state = input.state.getSnapshot()
+  return state.draft === '' && state.attachmentIds.length === 0
 }
 
 /**
@@ -201,6 +184,13 @@ function registerUi(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }))
   const store = createOptimizationStore()
   const suggestionStore = createSuggestionStore()
+  /** Placeholder entries of the sessions whose suggestion waits for Tab; each lives exactly as long as its suggestion. */
+  const placeholderEntries = new Map<SessionId, () => void>()
+  /** Whether the host declared the composer placeholder slot an entry is registered into. */
+  let placeholderDeclared = false
+  /** Composer watches of the sessions whose suggestion waits for Tab. */
+  const composerWatches = new Map<SessionId, () => void>()
+  ctx.effect(() => () => { for (const unsubscribe of composerWatches.values()) unsubscribe() }, 'prompt optimizer: suggestion composer watches')
   const settingsForm = new PromptOptimizerSettingsForm(
     ctx.configForms.get<PromptOptimizerSettingsSection>('prompt-optimizer'),
   )
@@ -520,6 +510,42 @@ function registerUi(ctx: Context): void {
     })
   }
 
+  /** Retire one session's suggestion: nothing waits in its composer any more. */
+  const withdrawSuggestion = (sessionId: SessionId): void => {
+    suggestionStore.update((draft) => { Reflect.deleteProperty(draft, sessionId) })
+    placeholderEntries.get(sessionId)?.()
+    placeholderEntries.delete(sessionId)
+    composerWatches.get(sessionId)?.()
+    composerWatches.delete(sessionId)
+  }
+
+  /** Register the placeholder entry that shows a session's waiting suggestion in its empty composer. */
+  const showPlaceholder = (sessionId: SessionId): void => {
+    if (!placeholderDeclared || placeholderEntries.has(sessionId)) return
+    placeholderEntries.set(sessionId, ctx.slots.register(
+      {
+        name: 'conversation.input.placeholder',
+        // A chain selector must stay pure: the entry answers for exactly the session it was registered for.
+        select: (owner: InputPlaceholderOwnerProps): SessionId | null => (owner.sessionId === sessionId ? sessionId : null),
+        locale: NS,
+        inject: () => injected,
+      },
+      SuggestionPlaceholder,
+    ))
+  }
+
+  /** Publish a suggestion to wait in a session's empty composer for Tab. */
+  const offerSuggestion = (sessionId: SessionId, state: SuggestionState): void => {
+    suggestionStore.update((draft) => { draft[sessionId] = state })
+    showPlaceholder(sessionId)
+    if (composerWatches.has(sessionId)) return
+    const input = sessionInput(ctx.sessions, sessionId)
+    if (input === undefined) return
+    composerWatches.set(sessionId, input.state.subscribe(() => {
+      if (!composerVacant(input)) withdrawSuggestion(sessionId)
+    }))
+  }
+
   const actions = {
     start: (sessionId: SessionId, text: string, apply: (text: string) => void, role?: string): void => {
       openPreview(sessionId)
@@ -750,9 +776,7 @@ function registerUi(ctx: Context): void {
       return result.value
     },
     cancel: (sessionId: SessionId): void => { dismiss(sessionId) },
-    clearSuggestion: (sessionId: SessionId): void => {
-      suggestionStore.update((draft) => { Reflect.deleteProperty(draft, sessionId) })
-    },
+    clearSuggestion: (sessionId: SessionId): void => { withdrawSuggestion(sessionId) },
     regenerateSuggestion: async (sessionId: SessionId): Promise<void> => {
       const current = suggestionStore.getSnapshot()[sessionId]
       if (current === undefined) return
@@ -764,12 +788,11 @@ function registerUi(ctx: Context): void {
       const next = result.value
       const basis = next.basis
       const source = next.source
-      // A withheld or identical answer leaves the offered suggestion in place.
+      // A withheld or identical answer leaves the waiting suggestion in place.
       if (next.skipped === true || basis === undefined || source === undefined || next.text === current.text) return
-      suggestionStore.update((draft) => { Reflect.deleteProperty(draft, sessionId) })
-      if (replaceComposer(ctx.sessions, sessionId, current.text, next.text)) {
-        suggestionStore.update((draft) => { draft[sessionId] = { text: next.text, basis, source } })
-      }
+      // The suggestion may have been accepted, cleared, or retired while the model wrote.
+      if (suggestionStore.getSnapshot()[sessionId] !== current) return
+      offerSuggestion(sessionId, { text: next.text, basis, source })
     },
   }
 
@@ -837,13 +860,24 @@ function registerUi(ctx: Context): void {
       if (!result.ok) throw new Error(result.error.message)
       return result.value
     },
-    fill: (target, text) => fillComposer(ctx.sessions, target.sessionId, text),
-    offered: (sessionId, state) => { suggestionStore.update((draft) => { draft[sessionId] = state }) },
-    retract: (sessionId) => { suggestionStore.update((draft) => { Reflect.deleteProperty(draft, sessionId) }) },
+    vacant: (target) => composerVacant(sessionInput(ctx.sessions, target.sessionId)),
+    offered: offerSuggestion,
+    retract: withdrawSuggestion,
     warn: (message) => { ctx.logger.warn(message) },
   }), 'prompt optimizer: suggestion trigger')
 
   const injected = { ...actions, hooks: { optimization: store, suggestion: suggestionStore } }
+
+  ctx.slots.inject('conversation.input.placeholder', () => {
+    // A host that declares the slot late still gets every suggestion already waiting.
+    placeholderDeclared = true
+    for (const sessionId of Object.keys(suggestionStore.getSnapshot()) as SessionId[]) showPlaceholder(sessionId)
+    return () => {
+      placeholderDeclared = false
+      for (const dispose of placeholderEntries.values()) dispose()
+      placeholderEntries.clear()
+    }
+  })
 
   ctx.slots.inject('conversation.input.right', () => ctx.slots.register(
     { name: 'conversation.input.right', id: 'prompt-optimizer', locale: NS, inject: () => injected },

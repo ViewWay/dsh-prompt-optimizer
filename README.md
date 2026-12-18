@@ -22,7 +22,7 @@ A standalone, independently distributed plugin family. One install adds five ent
 | **Context checkup** | A deterministic, zero-LLM scan of the session's standing system prompt and invocable skills — with one-click repairs for fixable findings |
 | **Prompt library** | Save any result, then browse, insert, re-optimize or delete it from the input row |
 
-Alongside these entries runs a channel that needs no click — the **next-step suggestion**: when the agent stops with work left, the next prompt appears in the empty input box by itself, ready to send.
+Alongside these entries runs a channel that needs no click — the **next-step suggestion**: when the agent stops with work left, the next prompt is previewed in grey in the empty input box; press Tab to accept it as an editable draft.
 
 ![The input row with a draft, role recommendation chips, and the five optimizer entries](docs/img/composer.png)
 
@@ -123,13 +123,15 @@ A bundled, domain-interleaved set of fuzzy sample drafts answers "does optimizat
 
 A dedicated trigger runs the goal interview whose first question always pins the observable definition of done; the answer compiles into authoritative `goalCriteria` the rewrite must satisfy and restate, while further answers stay ordinary clarifications.
 
-### Next-step suggestion — when the agent stops, the next prompt is already in the box
+### Next-step suggestion — when the agent stops, the next prompt waits in the box for Tab
 
-In the session you are viewing, when the agent finishes a turn with open todos left (or with a goal that is paused, blocked, or no longer continuing by itself), the plugin waits one second to be sure it really stopped, then writes the prompt you are most likely to send next into the **empty** input box; a box that already holds your words is never overwritten.
+In the session you are viewing, when the agent finishes a turn with open todos left (or with a goal that is paused, blocked, or no longer continuing by itself), the plugin waits one second to be sure it really stopped, then previews the prompt you are most likely to send next in grey in the **empty** input box; it never appears in a box that already holds your words or attachments.
 
+- **How to accept**: with the caret in the input box, press **Tab** and the whole suggestion becomes an editable draft — check the actions, targets, and details it names, change whatever misses your intent, then send. Clicking the "Suggested" tag in the input row accepts it too, and hovering the tag previews the full text.
+- **When it goes away**: the first character you type yourself replaces the preview — it never shows beside a draft of yours — and once accepted it is an ordinary draft. The Tab key is recognised through the DOM of the harness input box; if a harness upgrade breaks that, the tag still accepts.
 - **When it stays silent**: a message is still queued, plan mode is on, the goal is still continuing by itself, the agent is waiting on your answer or approval, or every todo is complete; the same suggestion is never offered twice.
 - **How it is written**: by default a model drafts it from the session goal, the complete todo list, and the last few messages (`suggestMode: llm`); the model refuses when it judges the agent is waiting on a decision of yours; an unavailable, slow, or cut-off model falls back to a deterministic template. `suggestMode: template` never calls a model.
-- **How to recognise it**: a "Suggested" tag with "another" and "clear" controls appears in the input row; the moment you edit the text it becomes your own draft and the tag disappears.
+- **How to recognise it**: the grey line in the input box is the preview, and a "Suggested" tag with "another" and "clear" controls sits in the input row.
 - It only acts on the session you are viewing, and the settings page switches it off entirely (`autoSuggest`).
 
 ### Skill distillation — the third rewrite of the same draft becomes a skill
@@ -155,7 +157,7 @@ Every round's outcome is counted locally — adoption rate, verify pass rate, de
 | `skipCheck` | `true` | Let the decline-to-optimize precheck skip rounds it cannot improve |
 | `metrics` | `true` | Record local outcome metrics (adoption, verify, declines, interviews) for the settings card |
 | `precedents` | `true` | Remember adopted results as same-domain precedents (stored with content, unlike metrics) that later rounds reference |
-| `autoSuggest` | `true` | When the agent stops with work left, fill the empty input box with the next prompt; also switchable in the settings page |
+| `autoSuggest` | `true` | When the agent stops with work left, preview the next prompt in the empty input box for Tab to accept; also switchable in the settings page |
 | `suggestMode` | `llm` | How the suggestion is written: `llm` has a model draft it (template on failure), `template` uses the deterministic template and never calls a model |
 
 ## Privacy

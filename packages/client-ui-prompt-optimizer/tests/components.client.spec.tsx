@@ -182,45 +182,64 @@ describe('OptimizeButton', () => {
     return waitFor(() => { expect(screen.queryByRole('button', { name: /推荐角色/ })).toBeNull() })
   })
 
-  it('tags a suggestion the composer still holds and clears it on demand', () => {
-    const text = '继续推进当前任务，待办清单里还有 2 项未完成：'
-    const { props, setDraft, clearSuggestion } = buttonProps({ draft: text, suggestion: { text, basis: 'todos', source: 'template' } })
+  it('tags a waiting suggestion with its Tab hint and clears it without touching the composer', () => {
+    const { props, setDraft, clearSuggestion } = buttonProps({ suggestion: { text: '继续推进当前任务', basis: 'todos', source: 'template' } })
     render(<OptimizeButton {...props} />)
 
-    expect(screen.getByTestId('suggestion-badge').textContent).toContain(zh.suggestionBadge)
+    const badge = screen.getByTestId('suggestion-badge')
+    expect(badge.textContent).toContain(zh.suggestionBadge)
+    expect(badge.textContent).toContain('Tab')
 
     fireEvent.click(screen.getByRole('button', { name: zh.suggestionClear }))
-    expect(setDraft).toHaveBeenCalledExactlyOnceWith('')
+    expect(clearSuggestion).toHaveBeenCalledExactlyOnceWith(SESSION)
+    expect(setDraft).not.toHaveBeenCalled()
+  })
+
+  it('accepts a waiting suggestion into the composer from its tag', () => {
+    const text = '继续推进当前任务，待办清单里还有 2 项未完成：'
+    const { props, setDraft, clearSuggestion } = buttonProps({ suggestion: { text, basis: 'todos', source: 'template' } })
+    render(<OptimizeButton {...props} />)
+
+    fireEvent.click(screen.getByRole('button', { name: zh.suggestionAccept }))
+
+    expect(setDraft).toHaveBeenCalledExactlyOnceWith(text)
     expect(clearSuggestion).toHaveBeenCalledExactlyOnceWith(SESSION)
   })
 
-  it('drops the tag once the draft is no longer the suggestion', () => {
-    const { props } = buttonProps({ draft: '接着做，但先别动测试', suggestion: { text: '继续推进当前任务', basis: 'todos', source: 'template' } })
-    render(<OptimizeButton {...props} />)
+  it('drops the tag once no suggestion waits', () => {
+    const waiting = buttonProps({ suggestion: { text: '继续推进当前任务', basis: 'todos', source: 'template' } })
+    const { rerender } = render(<OptimizeButton {...waiting.props} />)
+    expect(screen.getByTestId('suggestion-badge')).toBeTruthy()
+
+    rerender(<OptimizeButton {...buttonProps({ suggestion: undefined }).props} />)
+
     expect(screen.queryByTestId('suggestion-badge')).toBeNull()
+    expect(screen.queryByRole('button', { name: zh.suggestionClear })).toBeNull()
   })
 
-  it('ranks no roles for a suggestion and keeps the chips out of its row', async () => {
-    const text = '审阅这段 C++ 高性能代码'
-    const recommendRoles = vi.fn(async () => [{ id: 'sys-cpp-systems-engineer', name: 'C++ 高性能系统工程师', score: 7, matched: ['c++'] }])
+  it('ranks no roles for a waiting suggestion and keeps the chips out of its row', async () => {
+    const queueItem = { id: 'msg-9' as never, role: 'user', content: [{ type: 'text', text: '排队中的请求' }] }
+    const recommendRoles = vi.fn(async () => [{ id: 'imp-code-reviewer', name: '代码评审员', score: 9, matched: ['请求'] }])
     const { props } = buttonProps({
-      draft: text, suggestion: { text, basis: 'todos', source: 'template' },
-      loadRoles: vi.fn(async () => [{ id: 'sys-cpp-systems-engineer', name: 'C++ 高性能系统工程师' }]),
+      suggestion: { text: '继续推进当前任务', basis: 'todos', source: 'template' },
+      loadRoles: vi.fn(async () => [{ id: 'imp-code-reviewer', name: '代码评审员' }]),
       recommendRoles,
     })
-    render(<OptimizeButton {...props} />)
+    const queuedProps: OptimizeButtonProps = { ...props, useInput: selector => selector({
+      draft: '', attachmentIds: [], draftRev: 0, phase: 'plain', occurrences: [], queue: [queueItem],
+    } as never) }
+    render(<OptimizeButton {...queuedProps} />)
     await waitFor(() => { expect(screen.getByTestId('suggestion-badge')).toBeTruthy() })
     expect(recommendRoles).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: /推荐角色/ })).toBeNull()
   })
 
   it('offers another wording only for a model-written suggestion, and waits while it is written', async () => {
-    const text = '先补完验证码校验，再跑登录相关的测试。'
-    const template = buttonProps({ draft: text, suggestion: { text, basis: 'todos', source: 'template' } })
+    const template = buttonProps({ suggestion: { text: '先补完验证码校验，再跑登录相关的测试。', basis: 'todos', source: 'template' } })
     render(<OptimizeButton {...template.props} />)
     expect(screen.queryByTestId('regenerate-suggestion')).toBeNull()
 
-    const written = buttonProps({ draft: text, suggestion: { text, basis: 'todos', source: 'llm' } })
+    const written = buttonProps({ suggestion: { text: '先补完验证码校验，再跑登录相关的测试。', basis: 'todos', source: 'llm' } })
     let finish!: () => void
     written.props.regenerateSuggestion = vi.fn<(sessionId: SessionId) => Promise<void>>(
       () => new Promise<void>((resolve) => { finish = resolve }),
@@ -238,9 +257,8 @@ describe('OptimizeButton', () => {
   })
 
   it('recovers the renew control when the host refuses another suggestion', async () => {
-    const text = '先补完验证码校验，再跑登录相关的测试。'
     const { props } = buttonProps({
-      draft: text, suggestion: { text, basis: 'todos', source: 'llm' },
+      suggestion: { text: '先补完验证码校验，再跑登录相关的测试。', basis: 'todos', source: 'llm' },
       regenerateSuggestion: vi.fn<(sessionId: SessionId) => Promise<void>>(async () => { throw new Error('gateway closed') }),
     })
     render(<OptimizeButton {...props} />)

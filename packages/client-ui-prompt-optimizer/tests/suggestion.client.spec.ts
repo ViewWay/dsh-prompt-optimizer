@@ -1,10 +1,15 @@
-/** The idle trigger: when it asks the host, what it skips, and what it leaves alone. */
+/** The idle trigger — when it asks the host, what it skips, and what it leaves alone — and the prediction line it feeds. */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createElement } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PromptSuggestResult } from '@yimiliya/dsh-prompt-optimizer/types'
+import { en, type PromptOptimizerKey } from '../src/client/locales.ts'
+import { SuggestionPlaceholder, type SuggestionPlaceholderProps } from '../src/client/SuggestionPlaceholder.tsx'
 import {
   createSuggestionTrigger,
   type SuggestionSessionView,
+  type SuggestionSnapshot,
   type SuggestionState,
   type SuggestionTarget,
   type SuggestionTriggerDeps,
@@ -13,6 +18,12 @@ import {
 const SESSION = 'session-1' as SessionId
 const OFFERED: PromptSuggestResult = { text: '继续推进当前任务', basis: 'todos', source: 'template' }
 const SILENT: PromptSuggestResult = { text: '', skipped: true, skipReason: 'nothing-unfinished' }
+const WAITING: SuggestionState = { text: OFFERED.text, basis: 'todos', source: 'template' }
+
+afterEach(() => {
+  cleanup()
+  document.body.replaceChildren()
+})
 
 /** Tiny observable standing in for a session's lifecycle snapshot. */
 function observable<T>(initial: T): {
@@ -44,11 +55,11 @@ function harness(running = true) {
   const state = {
     awaitsUser: false,
     enabled: true,
-    fillAdopts: true,
+    vacant: true,
     offered: new Map<SessionId, SuggestionState>(),
     retracted: [] as SessionId[],
     warnings: [] as string[],
-    fills: [] as { readonly sessionId: SessionId; readonly text: string }[],
+    vacancies: [] as SuggestionTarget[],
   }
   const request = vi.fn(async (): Promise<PromptSuggestResult> => OFFERED)
   const deps: SuggestionTriggerDeps = {
@@ -57,7 +68,7 @@ function harness(running = true) {
     awaitsUser: () => state.awaitsUser,
     enabled: () => state.enabled,
     request,
-    fill: (target, text) => { state.fills.push({ sessionId: target.sessionId, text }); return state.fillAdopts },
+    vacant: (target) => { state.vacancies.push(target); return state.vacant },
     offered: (id, suggestion) => { state.offered.set(id, suggestion) },
     retract: (id) => { state.retracted.push(id) },
     warn: (message) => { state.warnings.push(message) },
@@ -83,7 +94,7 @@ afterEach(() => { vi.useRealTimers() })
 async function settle(): Promise<void> { await vi.advanceTimersByTimeAsync(1_000) }
 
 describe('createSuggestionTrigger', () => {
-  it('asks once the viewed session has stayed idle for the settle time, then fills and publishes', async () => {
+  it('asks once the viewed session has stayed idle for the settle time, then publishes for its still-empty composer', async () => {
     const h = harness()
     stop(h.first)
     await vi.advanceTimersByTimeAsync(999)
@@ -92,7 +103,7 @@ describe('createSuggestionTrigger', () => {
     await vi.advanceTimersByTimeAsync(1)
 
     expect(h.request).toHaveBeenCalledExactlyOnceWith(SESSION, expect.any(AbortSignal))
-    expect(h.state.fills).toEqual([{ sessionId: SESSION, text: OFFERED.text }])
+    expect(h.state.vacancies).toEqual([h.first])
     expect(h.state.offered.get(SESSION)).toEqual({ text: OFFERED.text, basis: 'todos', source: 'template' })
     h.dispose()
   })
@@ -142,7 +153,7 @@ describe('createSuggestionTrigger', () => {
     await settle()
 
     expect(h.request.mock.calls[0]?.[1].aborted).toBe(true)
-    expect(h.state.fills).toEqual([])
+    expect(h.state.vacancies).toEqual([])
     expect(h.state.retracted).toEqual([SESSION])
     h.dispose()
   })
@@ -164,22 +175,37 @@ describe('createSuggestionTrigger', () => {
     }
   })
 
-  it('leaves the composer alone when the host stays silent or the draft is taken', async () => {
+  it('publishes nothing when the host stays silent or the composer is taken', async () => {
     const silent = harness()
     silent.request.mockResolvedValue(SILENT)
     stop(silent.first)
     await settle()
-    expect(silent.state.fills).toEqual([])
+    expect(silent.state.vacancies).toEqual([])
     expect(silent.state.offered.size).toBe(0)
     silent.dispose()
 
     const taken = harness()
-    taken.state.fillAdopts = false
+    taken.state.vacant = false
     stop(taken.first)
     await settle()
-    expect(taken.state.fills).toEqual([{ sessionId: SESSION, text: OFFERED.text }])
+    expect(taken.state.vacancies).toEqual([taken.first])
     expect(taken.state.offered.size).toBe(0)
     taken.dispose()
+  })
+
+  it('publishes nothing when the user writes into the composer while the host is writing', async () => {
+    const h = harness()
+    let resolve!: (value: PromptSuggestResult) => void
+    h.request.mockImplementationOnce(() => new Promise<PromptSuggestResult>((res) => { resolve = res }))
+    stop(h.first)
+    await settle()
+
+    h.state.vacant = false
+    resolve(OFFERED)
+    await settle()
+
+    expect(h.state.offered.size).toBe(0)
+    h.dispose()
   })
 
   it('drops a suggestion that arrives after the view moved on to another session', async () => {
@@ -194,7 +220,7 @@ describe('createSuggestionTrigger', () => {
     resolve(OFFERED)
     await settle()
 
-    expect(h.state.fills).toEqual([])
+    expect(h.state.vacancies).toEqual([])
     expect(h.state.offered.size).toBe(0)
     h.dispose()
   })
@@ -235,5 +261,97 @@ describe('createSuggestionTrigger', () => {
     stop(h.first)
     await settle()
     expect(h.request).not.toHaveBeenCalled()
+  })
+})
+
+/** Props of the prediction line over one suggestion snapshot, with the composer verbs it calls recorded. */
+function placeholderProps(snapshot: SuggestionSnapshot): {
+  props: SuggestionPlaceholderProps
+  setDraft: ReturnType<typeof vi.fn>
+  clearSuggestion: ReturnType<typeof vi.fn>
+} {
+  const setDraft = vi.fn<(text: string) => void>()
+  const clearSuggestion = vi.fn<(sessionId: SessionId) => void>()
+  const props: SuggestionPlaceholderProps = {
+    sessionId: SESSION,
+    inputActions: { setDraft } as unknown as SuggestionPlaceholderProps['inputActions'],
+    clearSuggestion,
+    useSuggestion: selector => selector(snapshot),
+    t: (key: PromptOptimizerKey) => en[key],
+  }
+  return { props, setDraft, clearSuggestion }
+}
+
+/** Two composer cards as the harness lays them out: the prediction line inside the first, an editable surface and a toolbar control in each. */
+function composerWithPrediction(props: SuggestionPlaceholderProps): {
+  readonly editor: HTMLElement
+  readonly otherEditor: HTMLElement
+  readonly button: HTMLElement
+  readonly rerender: (next: SuggestionPlaceholderProps) => void
+} {
+  const page = document.createElement('div')
+  page.innerHTML = '<div data-composer-card><span data-testid="seat"></span><button type="button">control</button><div data-testid="editor" contenteditable="true"></div></div>'
+    + '<div data-composer-card><div data-testid="other-editor" contenteditable="true"></div></div>'
+  document.body.append(page)
+  const seat = page.querySelector('[data-testid="seat"]') as HTMLElement
+  const view = render(createElement(SuggestionPlaceholder, props), { container: seat })
+  return {
+    editor: page.querySelector('[data-testid="editor"]') as HTMLElement,
+    otherEditor: page.querySelector('[data-testid="other-editor"]') as HTMLElement,
+    button: page.querySelector('button') as HTMLElement,
+    rerender: next => { view.rerender(createElement(SuggestionPlaceholder, next)) },
+  }
+}
+
+describe('SuggestionPlaceholder', () => {
+  it('shows the waiting suggestion after the hint that names how it is accepted', () => {
+    const { props } = placeholderProps({ [SESSION]: WAITING })
+    render(createElement(SuggestionPlaceholder, props))
+
+    const line = screen.getByTestId('suggestion-prediction')
+    expect(line.textContent).toBe(`${en.suggestionAcceptHint}${WAITING.text}`)
+    expect(line.firstElementChild?.textContent).toBe(en.suggestionAcceptHint)
+  })
+
+  it('renders nothing while no suggestion waits', () => {
+    const { props } = placeholderProps({})
+    render(createElement(SuggestionPlaceholder, props))
+    expect(screen.queryByTestId('suggestion-prediction')).toBeNull()
+  })
+
+  it('turns a plain Tab typed in the composer into the draft and retires the suggestion', () => {
+    const { props, setDraft, clearSuggestion } = placeholderProps({ [SESSION]: WAITING })
+    const { editor } = composerWithPrediction(props)
+
+    const dispatched = fireEvent.keyDown(editor, { key: 'Tab' })
+
+    expect(dispatched).toBe(false)
+    expect(clearSuggestion).toHaveBeenCalledExactlyOnceWith(SESSION)
+    expect(setDraft).toHaveBeenCalledExactlyOnceWith(WAITING.text)
+  })
+
+  it('leaves a modified Tab, a Tab elsewhere, a Tab during composition, and other keys alone', () => {
+    const { props, setDraft, clearSuggestion } = placeholderProps({ [SESSION]: WAITING })
+    const { editor, otherEditor, button } = composerWithPrediction(props)
+
+    for (const event of [{ key: 'Tab', shiftKey: true }, { key: 'Tab', ctrlKey: true }, { key: 'Tab', altKey: true }, { key: 'Tab', metaKey: true }, { key: 'Tab', isComposing: true }, { key: 'Enter' }]) {
+      expect(fireEvent.keyDown(editor, event)).toBe(true)
+    }
+    expect(fireEvent.keyDown(otherEditor, { key: 'Tab' })).toBe(true)
+    expect(fireEvent.keyDown(button, { key: 'Tab' })).toBe(true)
+
+    expect(setDraft).not.toHaveBeenCalled()
+    expect(clearSuggestion).not.toHaveBeenCalled()
+  })
+
+  it('stops listening once the suggestion is gone', () => {
+    const waiting = placeholderProps({ [SESSION]: WAITING })
+    const { editor, rerender } = composerWithPrediction(waiting.props)
+
+    rerender(placeholderProps({}).props)
+    expect(screen.queryByTestId('suggestion-prediction')).toBeNull()
+
+    expect(fireEvent.keyDown(editor, { key: 'Tab' })).toBe(true)
+    expect(waiting.setDraft).not.toHaveBeenCalled()
   })
 })

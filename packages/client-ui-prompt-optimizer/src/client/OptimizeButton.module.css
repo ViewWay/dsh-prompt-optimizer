@@ -16,21 +16,36 @@
   cursor: pointer;
 }
 .recommendChip:hover { color: var(--dsw-alias-label-primary); }
-/* Provenance tag for a suggestion the trigger wrote into the empty composer: a
- * chip beside the controls carrying its own clear button. */
+/* Tag of a suggestion waiting in the empty composer for Tab: its accept
+ * control doubles as the hover preview, beside renew and clear. */
 .suggestion {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 4px;
   height: 28px;
-  padding: 0 3px 0 9px;
+  padding: 0 3px 0 0;
   font-size: 13px;
   color: var(--dsw-alias-label-secondary);
   background: var(--dsw-alias-bg-module-platform);
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 999px;
 }
+.suggestionAccept {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0 6px 0 9px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.suggestionAccept:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.suggestionAccept:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }
 .suggestionClear {
   display: inline-flex;
   align-items: center;
