@@ -16,3 +16,34 @@
   cursor: pointer;
 }
 .recommendChip:hover { color: var(--dsw-alias-label-primary); }
+/* Provenance tag for a suggestion the trigger wrote into the empty composer: a
+ * chip beside the controls carrying its own clear button. */
+.suggestion {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 3px 0 9px;
+  font-size: 13px;
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-module-platform);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+}
+.suggestionClear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font: inherit;
+  color: var(--dsw-alias-label-secondary);
+  background: none;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.suggestionClear:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.suggestionClear:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }

@@ -1,4 +1,4 @@
-/** Default-role configuration on the plugin bundle's page. */
+/** Bundle configuration: the default role, the next-step-suggestion switch, and the host roles listing that feeds the picker. */
 import { useEffect, useId, useState } from 'react'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { PromptMetricsSummary, PromptRoleSummary } from '@yimiliya/dsh-prompt-optimizer/types'
@@ -26,15 +26,16 @@ export type PromptOptimizerSettingsProps =
 const ROLES_UNAVAILABLE_VALUE = '__roles_unavailable__'
 
 /**
- * Render the staged default-role preference: a picker over the host's listed
+ * Render the staged default-role preference — a picker over the host's listed
  * roles with an unstyled default and a marked option for a stored slug that no
- * longer resolves.
+ * longer resolves — followed by the next-step-suggestion switch.
  * @param props - staged form state, save actions, and the roles verb.
  * @returns the bundle's default-role card.
  */
 export function PromptOptimizerSettings(props: PromptOptimizerSettingsProps) {
   const { t } = props
   const roleId = useId()
+  const suggestId = useId()
   const state = props.useSettingsForm(value => value)
   const [roles, setRoles] = useState<readonly PromptRoleSummary[]>([])
   const [rolesFailed, setRolesFailed] = useState(false)
@@ -86,6 +87,22 @@ export function PromptOptimizerSettings(props: PromptOptimizerSettingsProps) {
       </select>
       {state.defaultRole.invalid && <p role="status">{t('settingsRoleUnavailableOption', { role: stored })}</p>}
       {rolesUnavailable && !state.defaultRole.invalid && <p role="status" className={css.hint}>{t('settingsRolesDirGuide')}</p>}
+    </div>
+    <div className={css.field} data-testid="auto-suggest-field">
+      <div className={css.toolbar}>
+        <label htmlFor={suggestId}>{t('settingsAutoSuggest')}</label>
+        {state.autoSuggest.overridden
+          ? <><Tag tone="neutral">{t('settingsAutoSuggestHint')}</Tag>
+            <Button size="sm" disabled={disabled} onClick={() => { props.resetField('autoSuggest') }}>{t('settingsReset')}</Button></>
+          : <span className={css.hint}>{t('settingsAutoSuggestHint')}</span>}
+      </div>
+      <select id={suggestId} value={state.autoSuggest.text} disabled={disabled}
+        onChange={(event) => { props.edit('autoSuggest', event.target.value) }}>
+        {/* A host that serves no value, or a staged reset, shows the deployment default as picked. */}
+        {state.autoSuggest.text === '' && <option value="" disabled>{t('settingsAutoSuggestDefault')}</option>}
+        <option value="true">{t('settingsAutoSuggestOn')}</option>
+        <option value="false">{t('settingsAutoSuggestOff')}</option>
+      </select>
     </div>
     </SettingsForm>
     <div className={css.field} data-testid="metrics-card">

@@ -407,3 +407,49 @@ it('wraps an evidence-pack failure as the typed Remote error', async () => {
   await expect(api.runEvalPack({ sessionId: 'session-1' as never }, new AbortController().signal))
     .rejects.toMatchObject({ code: 'prompt-optimizer/eval-failed', details: { reason: 'no route' } })
 })
+
+const SUGGEST_RESULT = {
+  text: '继续推进当前任务，待办清单里还有 1 项未完成：\n\n- [进行中] 实现登录接口\n\n请先接着完成进行中的项，再按顺序处理其余待办。\n每完成一项就更新待办清单；全部完成后运行相关检查确认结果，并简要汇报改了什么。',
+  basis: 'todos',
+  source: 'template',
+}
+
+it('forwards a suggestion request to the capability service unchanged', async () => {
+  const ctx = new Context()
+  roots.push(ctx)
+  const suggest = vi.fn(async () => SUGGEST_RESULT)
+  ctx.provide('promptOptimizer', { suggest } as never)
+  const api = new PromptOptimizerController(ctx)
+  const request = { sessionId: 'session-1' as never, language: '中文' }
+
+  await expect(api.suggest(request, new AbortController().signal)).resolves.toEqual(SUGGEST_RESULT)
+  expect(suggest).toHaveBeenCalledExactlyOnceWith(request, expect.any(AbortSignal))
+})
+
+it('wraps a suggestion failure as the typed Remote error', async () => {
+  const ctx = new Context()
+  roots.push(ctx)
+  ctx.provide('promptOptimizer', { suggest: vi.fn(async () => { throw new Error('session gone') }) } as never)
+  const api = new PromptOptimizerController(ctx)
+
+  await expect(api.suggest({ sessionId: 'session-1' as never }, new AbortController().signal))
+    .rejects.toMatchObject({ code: 'prompt-optimizer/suggest-failed', details: { reason: 'session gone' } })
+})
+
+it('the vendored suggest codecs round-trip the request, an offer, and every skip', () => {
+  const method = TYPERT_REMOTE.methods['promptOptimizer/suggest']!
+  const parameter = method.parameters[0]!
+  const request = { sessionId: 'session-1', language: '中文', regenerate: true }
+  expect(parameter.codec!.create().parse(request)).toEqual(request)
+  expect(parameter.strictCodec!.create().safeParse(request).success).toBe(true)
+  expect(parameter.strictCodec!.create().safeParse({ language: '中文' }).success).toBe(false)
+
+  const offered = { ...SUGGEST_RESULT, source: 'llm', provider: 'route', model: 'model', tier: 'standard' }
+  expect(method.result.create().parse(offered)).toEqual(offered)
+  for (const skipReason of [
+    'disabled', 'session-unavailable', 'inbox-pending', 'plan-mode', 'goal-armed', 'nothing-unfinished', 'repeated', 'model-declined',
+  ]) {
+    const skipped = { text: '', skipped: true, skipReason }
+    expect(method.result.create().parse(skipped)).toEqual(skipped)
+  }
+})

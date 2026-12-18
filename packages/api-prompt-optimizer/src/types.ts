@@ -35,6 +35,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'prompt-optimizer/roles-failed': { readonly reason: string }
     /** One role-definition evolution failed; `reason` names the typed service failure. */
     'prompt-optimizer/role-evolve-failed': { readonly reason: string }
+    /** One next-step suggestion request failed; `reason` names the typed service failure. */
+    'prompt-optimizer/suggest-failed': { readonly reason: string }
   }
 }
 
@@ -75,6 +77,11 @@ export type {
   PromptRoleRecommendRequest,
   PromptRoleSummary,
   PromptSkipReason,
+  PromptSuggestBasis,
+  PromptSuggestRequest,
+  PromptSuggestResult,
+  PromptSuggestSkipReason,
+  PromptSuggestSource,
   PromptVerifyRequest,
   PromptVerifyResult,
 } from '@yimiliya/dsh-prompt-optimizer/types'

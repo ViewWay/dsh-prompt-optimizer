@@ -19,6 +19,7 @@ import {
 } from '../src/client/PromptOptimizerSettings.tsx'
 import { en, type PromptOptimizerKey } from '../src/client/locales.ts'
 import type { OptimizationSnapshot, OptimizationState } from '../src/client/optimization.ts'
+import type { SuggestionSnapshot } from '../src/client/suggestion.ts'
 
 afterEach(cleanup)
 
@@ -62,6 +63,39 @@ interface StubLocaleSnapshot {
   readonly revision: number
 }
 
+/** Tiny observable the sessions, pending-interaction, and settings stubs serve; only what the suggestion trigger reads. */
+function observable<T>(initial: T): {
+  getSnapshot: () => T
+  subscribe: (listener: () => void) => () => void
+  set: (next: T) => void
+} {
+  let value = initial
+  const listeners = new Set<() => void>()
+  return {
+    getSnapshot: () => value,
+    subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+    set: (next) => { value = next; for (const listener of listeners) listener() },
+  }
+}
+
+/** One session row as the list stub lists it; `mainView` retention marks the viewed session. */
+interface StubRow { readonly id: SessionId; readonly retainedBy: { readonly mainView?: number } }
+
+/** Lifecycle snapshot of the one session the sessions stub serves. */
+interface StubView { readonly running: boolean; readonly subagent: { readonly address: string } | null }
+
+/** One composer write the conversation stub received. */
+interface StubFill { readonly sessionId: SessionId; readonly prompt?: string; readonly whenDraftExists?: string }
+
+/** Knobs the stubs expose to the suggestion-trigger tests. */
+interface StubSessions {
+  readonly view: ReturnType<typeof observable<StubView>>
+  readonly rows: ReturnType<typeof observable<Record<string, StubRow>>>
+  readonly pending: ReturnType<typeof observable<ReadonlySet<SessionId>>>
+  readonly fills: StubFill[]
+  readonly draft: { get(): string; set(text: string): void }
+}
+
 async function fixture(
   optimize?: (request: unknown, signal: AbortSignal) => Promise<unknown>,
   localeSnapshot?: () => StubLocaleSnapshot,
@@ -78,6 +112,15 @@ async function fixture(
   }
   new Remote()
   const published: Published[] = []
+  const view = observable<StubView>({ running: false, subagent: null })
+  const rows = observable<Record<string, StubRow>>({})
+  const pending = observable<ReadonlySet<SessionId>>(new Set())
+  const fills: StubFill[] = []
+  const draft = {
+    text: '',
+    get(): string { return this.text },
+    set(text: string): void { this.text = text },
+  }
   ctx.provide('uiSession', {
     registerPendingInteraction:
       <T extends { key: string }>(precedence: (interaction: T) => number) =>
@@ -87,6 +130,10 @@ async function fixture(
           published.push(entry)
           return () => { published.splice(published.indexOf(entry), 1) }
         },
+    pendingInteractions: {
+      getSnapshot: () => ({ has: (sessionId: SessionId) => pending.getSnapshot().has(sessionId) }),
+      subscribe: pending.subscribe,
+    },
   } as never)
   const round = vi.fn(async () => ({ ok: true as const, value: RESULT }))
   const reportMetric = vi.fn(async () => ({ ok: true as const, value: undefined }))
@@ -96,9 +143,36 @@ async function fixture(
     listMetrics: vi.fn(async () => ({ ok: true as const, value: { ...EMPTY_METRICS } })),
     ...remoteExtra,
   } as never)
+  // Identity-stable per session, like the real sessions service: the trigger recognizes "same session" by object identity.
+  const bindings = new Map<SessionId, { sessionId: SessionId; session: typeof view }>()
+  ctx.provide('sessions', {
+    list: { getSnapshot: () => ({ byId: rows.getSnapshot() }), subscribe: rows.subscribe },
+    binding: (id: SessionId) => {
+      if (!Object.values(rows.getSnapshot()).some(row => row.id === id)) return undefined
+      let binding = bindings.get(id)
+      if (binding === undefined) {
+        binding = { sessionId: id, session: view }
+        bindings.set(id, binding)
+      }
+      return binding
+    },
+    scope: () => ({
+      get: (name: string) => name === 'conversation' ? {
+        input: {
+          requestDraftInitialization: (binding: { sessionId: SessionId }, options: Omit<StubFill, 'sessionId'>) => {
+            fills.push({ sessionId: binding.sessionId, ...options })
+            if (draft.get() !== '') return 'preserved'
+            draft.set(options.prompt ?? '')
+            return 'applied'
+          },
+        },
+      } : undefined,
+    }),
+  } as never)
+  let settings: Record<string, unknown> | undefined
   ctx.provide('configForms', {
     get: () => ({
-      getSnapshot: () => ({ status: 'loading', value: undefined, base: {}, user: {}, writable: false, revision: 0 }),
+      getSnapshot: () => ({ status: 'loading', value: settings, base: {}, user: {}, writable: false, revision: 0 }),
       subscribe: () => () => {},
       mutate: async () => false,
     }),
@@ -115,7 +189,11 @@ async function fixture(
     'plugins.bundle.config': { kind: 'keyed', scope: 'root' },
   } } as never,
   () => null)
-  return { ctx, unmount, published, round }
+  return {
+    ctx, unmount, published, round,
+    sessions: { view, rows, pending, fills, draft } satisfies StubSessions,
+    setSettings: (next: Record<string, unknown> | undefined): void => { settings = next },
+  }
 }
 
 type MountedActions = {
@@ -131,8 +209,12 @@ type MountedActions = {
   answerInterview: (sessionId: SessionId, index: number, value: string) => void
   submitInterview: (sessionId: SessionId) => void
   skipInterview: (sessionId: SessionId) => void
+  clearSuggestion: (sessionId: SessionId) => void
   cancel: (sessionId: SessionId) => void
-  hooks: { optimization: { getSnapshot(): OptimizationSnapshot; subscribe(listener: () => void): () => void } }
+  hooks: {
+    optimization: { getSnapshot(): OptimizationSnapshot; subscribe(listener: () => void): () => void }
+    suggestion: { getSnapshot(): SuggestionSnapshot; subscribe(listener: () => void): () => void }
+  }
 }
 
 /** The actions both entries inject; each registration closes over the same mount. */
@@ -428,6 +510,7 @@ it('rolls back the Remote when a slot registration fails', async () => {
   }
   new Remote()
   ctx.provide('uiSession', { registerPendingInteraction: () => () => () => {} } as never)
+  ctx.provide('sessions', { list: { getSnapshot: () => ({ byId: {} }), subscribe: () => () => {} } } as never)
   ctx.provide('remote.promptOptimizer', { optimize: async () => ({ ok: true as const, value: RESULT }) } as never)
   ctx.provide('configForms', { get: () => ({
     getSnapshot: () => ({ status: 'loading', value: undefined, base: {}, user: {}, writable: false, revision: 0 }),
@@ -706,4 +789,118 @@ it('opens the checkup panel, runs the deterministic scan, and closes cleanly', a
     expect(b.published).toHaveLength(0)
     await fiber.dispose()
   } finally { await b.ctx.fiber.dispose() }
+})
+
+/** What the stub host answers for a session that stopped with open work. */
+const SUGGESTION = { text: '继续推进当前任务，待办清单里还有 2 项未完成：', basis: 'todos', source: 'template' } as const
+
+type Mounted = Awaited<ReturnType<typeof fixture>>
+
+/** Show the stub session in the main view, let it run, stop it, and wait out the settle time. */
+async function stopViewedSession(b: Mounted): Promise<void> {
+  b.sessions.rows.set({ [SESSION]: { id: SESSION, retainedBy: { mainView: 1 } } })
+  b.sessions.view.set({ running: true, subagent: null })
+  b.sessions.view.set({ running: false, subagent: null })
+  await vi.advanceTimersByTimeAsync(1_000)
+}
+
+/** Mount over the fixture with the trigger's timers under test control, and dispose afterwards. */
+async function withTrigger(remoteExtra: Record<string, unknown>, body: (b: Mounted) => Promise<void>): Promise<void> {
+  const b = await fixture(undefined, undefined, true, remoteExtra)
+  vi.useFakeTimers()
+  try {
+    await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptOptimizer(ctx, REMOTE) })
+    await body(b)
+  } finally {
+    vi.useRealTimers()
+    await b.ctx.fiber.dispose()
+  }
+}
+
+const offeredSuggestions = (b: Mounted): SuggestionSnapshot => actionsOf(b.ctx).hooks.suggestion.getSnapshot()
+
+it('suggests the next step: asks the host once the viewed session stops, fills the empty composer, and tags the text', async () => {
+  const suggest = vi.fn(async () => ({ ok: true as const, value: SUGGESTION }))
+  await withTrigger({ suggest }, async (b) => {
+    await stopViewedSession(b)
+
+    expect(suggest).toHaveBeenCalledExactlyOnceWith({ sessionId: SESSION, language: expect.stringMatching(/^English /) }, expect.any(AbortSignal))
+    expect(b.sessions.fills).toEqual([{ sessionId: SESSION, prompt: SUGGESTION.text, whenDraftExists: 'keep' }])
+    expect(offeredSuggestions(b)[SESSION]).toEqual(SUGGESTION)
+  })
+})
+
+it('suggests the next step: stays out of the composer when the host answers with silence', async () => {
+  const suggest = vi.fn(async () => ({ ok: true as const, value: { text: '', skipped: true, skipReason: 'goal-armed' } }))
+  await withTrigger({ suggest }, async (b) => {
+    await stopViewedSession(b)
+
+    expect(suggest).toHaveBeenCalledOnce()
+    expect(b.sessions.fills).toEqual([])
+    expect(offeredSuggestions(b)).toEqual({})
+  })
+})
+
+it('suggests the next step: never asks for a session that awaits the user or a deployment that switched it off', async () => {
+  const suggest = vi.fn(async () => ({ ok: true as const, value: SUGGESTION }))
+  await withTrigger({ suggest }, async (b) => {
+    b.sessions.pending.set(new Set([SESSION]))
+    await stopViewedSession(b)
+    expect(suggest).not.toHaveBeenCalled()
+
+    b.sessions.pending.set(new Set())
+    b.setSettings({ autoSuggest: false })
+    b.sessions.view.set({ running: true, subagent: null })
+    await stopViewedSession(b)
+    expect(suggest).not.toHaveBeenCalled()
+
+    b.setSettings({ autoSuggest: true })
+    b.sessions.view.set({ running: true, subagent: null })
+    await stopViewedSession(b)
+    expect(suggest).toHaveBeenCalledOnce()
+  })
+})
+
+it('suggests the next step: leaves a taken composer alone and publishes nothing', async () => {
+  const suggest = vi.fn(async () => ({ ok: true as const, value: SUGGESTION }))
+  await withTrigger({ suggest }, async (b) => {
+    b.sessions.draft.set('我自己写下的话')
+    await stopViewedSession(b)
+
+    expect(b.sessions.fills).toEqual([{ sessionId: SESSION, prompt: SUGGESTION.text, whenDraftExists: 'keep' }])
+    expect(b.sessions.draft.get()).toBe('我自己写下的话')
+    expect(offeredSuggestions(b)).toEqual({})
+  })
+})
+
+it('suggests the next step: forgets the suggestion once the session runs again, and the entry can drop it by hand', async () => {
+  const suggest = vi.fn(async () => ({ ok: true as const, value: SUGGESTION }))
+  await withTrigger({ suggest }, async (b) => {
+    await stopViewedSession(b)
+    expect(offeredSuggestions(b)[SESSION]).toEqual(SUGGESTION)
+
+    b.sessions.view.set({ running: true, subagent: null })
+    expect(offeredSuggestions(b)).toEqual({})
+
+    await stopViewedSession(b)
+    actionsOf(b.ctx).clearSuggestion(SESSION)
+    expect(offeredSuggestions(b)).toEqual({})
+  })
+})
+
+it('suggests the next step: stops asking once the plugin unmounts', async () => {
+  const suggest = vi.fn(async () => ({ ok: true as const, value: SUGGESTION }))
+  const b = await fixture(undefined, undefined, true, { suggest })
+  vi.useFakeTimers()
+  try {
+    const fiber = b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptOptimizer(ctx, REMOTE) })
+    await fiber
+    await fiber.dispose()
+
+    await stopViewedSession(b)
+    expect(suggest).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+    await b.ctx.fiber.dispose()
+  }
 })

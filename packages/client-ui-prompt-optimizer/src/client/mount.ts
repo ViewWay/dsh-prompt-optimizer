@@ -1,7 +1,7 @@
 /** Source-safe lifecycle for the optional prompt-optimizer Remote and browser UI. */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
-import type {} from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionBinding } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@yimiliya/dsh-api-prompt-optimizer/remote'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -38,9 +38,10 @@ import { PromptOptimizerSettingsForm } from './settings-form.ts'
 import { ContextPanel } from './ContextPanel.tsx'
 import { createOptimizationStore, PromptContextPreview, PromptLibraryPreview, PromptOptimizationPreview } from './optimization.ts'
 import type { QueueItemId } from './optimization.ts'
+import { createSuggestionStore, createSuggestionTrigger } from './suggestion.ts'
 import { en, NS, zh } from './locales.ts'
 
-export const inject = ['remote', 'uiSession', 'slots', 'locale', 'configForms']
+export const inject = ['remote', 'uiSession', 'sessions', 'slots', 'locale', 'configForms']
 
 interface Round {
   readonly controller: AbortController
@@ -78,6 +79,53 @@ function activeLanguageLabel(locale: Context['locale']): string | undefined {
   // A single selectable language is unambiguous; the host default already matches it.
   if (snapshot.locales.length < 2) return undefined
   return snapshot.locales.find(candidate => candidate.id === snapshot.active)?.label
+}
+
+/**
+ * Name the interface language for a suggestion: the active locale's label and
+ * id, so the host writes the template in it whether or not the interface
+ * offers a choice (a suggestion has no draft whose language it could keep).
+ * @param locale - live locale runtime.
+ * @returns the active language's label and id; undefined for a catalog with no languages.
+ */
+function suggestionLanguage(locale: Context['locale']): string | undefined {
+  const snapshot = locale.getLocale()
+  const active = snapshot.locales.find(candidate => candidate.id === snapshot.active) ?? snapshot.locales[0]
+  return active === undefined ? undefined : `${active.label} ${active.id}`
+}
+
+/**
+ * The session the main view shows right now, when it is retained; undefined
+ * while nothing is viewed. `mainView` retention is how the harness marks the
+ * viewed session (its own title, shortcuts, and tree all read it).
+ * @param sessions - client sessions service.
+ * @returns the viewed session's binding, or undefined.
+ */
+function viewedBinding(sessions: Context['sessions']): SessionBinding | undefined {
+  const { byId } = sessions.list.getSnapshot()
+  const viewed = Object.values(byId).find(row => (row.retainedBy.mainView ?? 0) > 0)
+  return viewed === undefined ? undefined : sessions.binding(viewed.id)
+}
+
+/**
+ * Put a suggestion into the viewed session's composer when it is empty. The
+ * conversation service owns the write: `keep` leaves a taken draft alone and
+ * a pending submission blocks the write, so typing never loses text.
+ * @param sessions - client sessions service.
+ * @param sessionId - session whose composer receives the text.
+ * @param text - complete suggestion.
+ * @returns whether the composer adopted the text.
+ */
+function fillComposer(sessions: Context['sessions'], sessionId: SessionId, text: string): boolean {
+  const binding = viewedBinding(sessions)
+  if (binding === undefined || binding.sessionId !== sessionId) return false
+  const conversation = sessions.scope(sessionId)?.get('conversation')
+  if (conversation === undefined) return false
+  try {
+    return conversation.input.requestDraftInitialization(binding, { prompt: text, whenDraftExists: 'keep' }) === 'applied'
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -129,6 +177,11 @@ function resultOfCandidatesRound(round: PromptCandidatesResult, draft: string): 
 function registerUi(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }))
   const store = createOptimizationStore()
+  const suggestionStore = createSuggestionStore()
+  const settingsForm = new PromptOptimizerSettingsForm(
+    ctx.configForms.get<PromptOptimizerSettingsSection>('prompt-optimizer'),
+  )
+  ctx.effect(() => () => { settingsForm.dispose() }, 'prompt optimizer: settings form')
   const rounds = new Map<SessionId, Round>()
   const previews = new Map<SessionId, () => void>()
   const libraryPreviews = new Map<SessionId, () => void>()
@@ -674,6 +727,9 @@ function registerUi(ctx: Context): void {
       return result.value
     },
     cancel: (sessionId: SessionId): void => { dismiss(sessionId) },
+    clearSuggestion: (sessionId: SessionId): void => {
+      suggestionStore.update((draft) => { Reflect.deleteProperty(draft, sessionId) })
+    },
   }
 
   /** Inject face the library panel registration serves: library verbs plus the registered draft insert. */
@@ -727,7 +783,26 @@ function registerUi(ctx: Context): void {
     },
   }
 
-  const injected = { ...actions, hooks: { optimization: store } }
+  ctx.effect(() => createSuggestionTrigger({
+    viewed: () => viewedBinding(ctx.sessions),
+    subscribeViewed: (listener) => ctx.sessions.list.subscribe(listener),
+    awaitsUser: (sessionId) => ctx.uiSession.pendingInteractions?.getSnapshot().has(sessionId) === true,
+    enabled: () => settingsForm.accepted()?.autoSuggest !== false,
+    request: async (sessionId, signal) => {
+      const language = suggestionLanguage(ctx.locale)
+      const result = await ctx.remote.promptOptimizer.suggest(
+        { sessionId, ...(language !== undefined ? { language } : {}) }, signal,
+      )
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    },
+    fill: (target, text) => fillComposer(ctx.sessions, target.sessionId, text),
+    offered: (sessionId, state) => { suggestionStore.update((draft) => { draft[sessionId] = state }) },
+    retract: (sessionId) => { suggestionStore.update((draft) => { Reflect.deleteProperty(draft, sessionId) }) },
+    warn: (message) => { ctx.logger.warn(message) },
+  }), 'prompt optimizer: suggestion trigger')
+
+  const injected = { ...actions, hooks: { optimization: store, suggestion: suggestionStore } }
 
   ctx.slots.inject('conversation.input.right', () => ctx.slots.register(
     { name: 'conversation.input.right', id: 'prompt-optimizer', locale: NS, inject: () => injected },
@@ -783,10 +858,6 @@ function registerUi(ctx: Context): void {
     },
     ContextPanel,
   ))
-  const settingsForm = new PromptOptimizerSettingsForm(
-    ctx.configForms.get<PromptOptimizerSettingsSection>('prompt-optimizer'),
-  )
-  ctx.effect(() => () => { settingsForm.dispose() }, 'prompt optimizer: settings form')
   ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register(
     {
       name: 'plugins.bundle.config', key: '@yimiliya/dsh-prompt-optimizer-bundle',
@@ -804,7 +875,7 @@ function registerUi(ctx: Context): void {
  */
 export async function mountPromptOptimizer(ctx: Context, contribution: TypertRemoteContribution): Promise<() => Promise<void>> {
   const disposeRemote = await ctx.remote.$mount(contribution)
-  const ui = ctx.inject(['remote.promptOptimizer', 'uiSession', 'slots', 'locale', 'configForms'], registerUi)
+  const ui = ctx.inject(['remote.promptOptimizer', 'uiSession', 'sessions', 'slots', 'locale', 'configForms'], registerUi)
   try { await ui } catch (error) { await ui.dispose(); await disposeRemote(); throw error }
   return async () => { await ui.dispose(); await disposeRemote() }
 }

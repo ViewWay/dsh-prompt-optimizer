@@ -1,13 +1,14 @@
 /** Compact composer trigger: starts one optimization round for the draft. */
 import { useEffect, useMemo, useState } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { Button, IconArchiveOutlineMedium, IconCheckOutlineMedium, IconChecklistOutlineMedium, IconQuestionOutlineMedium, IconThinkOutlineMedium, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, IconArchiveOutlineMedium, IconCheckOutlineMedium, IconChecklistOutlineMedium, IconCloseOutlineMedium, IconQuestionOutlineMedium, IconSparkleMedium, IconThinkOutlineMedium, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
   PromptRoleRecommendation,
   PromptRoleSummary,
 } from '@yimiliya/dsh-prompt-optimizer/types'
 import type { OptimizationSnapshot, QueueItemId } from './optimization.ts'
+import type { SuggestionSnapshot } from './suggestion.ts'
 import css from './OptimizeButton.module.css'
 
 /** One queued message the trigger can optimize in place. */
@@ -86,11 +87,16 @@ export interface OptimizeButtonActions {
   openLibrary: (sessionId: SessionId, insert: (text: string) => void) => void
   /** Open the deterministic context-checkup panel for the Session. */
   openContext: (sessionId: SessionId) => void
+  /** Forget the suggestion this entry tagged for the Session; the entry empties the composer itself. */
+  clearSuggestion: (sessionId: SessionId) => void
 }
 
-/** Inject face shared by the mount: round verbs plus the state hook source. */
+/** Inject face shared by the mount: round verbs plus the state hook sources. */
 export interface OptimizeButtonInjected extends OptimizeButtonActions {
-  hooks: { optimization: { getSnapshot(): OptimizationSnapshot; subscribe(listener: () => void): () => void } }
+  hooks: {
+    optimization: { getSnapshot(): OptimizationSnapshot; subscribe(listener: () => void): () => void }
+    suggestion: { getSnapshot(): SuggestionSnapshot; subscribe(listener: () => void): () => void }
+  }
 }
 
 /** Standard Session props plus the injected round verbs. */
@@ -100,12 +106,15 @@ export type OptimizeButtonProps =
 
 /** Render the toolbar trigger; the preview panel owns everything after the click. */
 export function OptimizeButton(
-  { sessionId, useInput, inputActions, start, startQueued, startInterview, startInterviewQueued, startGoalInterview, startGoalInterviewQueued, loadRoles, recommendRoles, openLibrary, openContext, useOptimization, t }: OptimizeButtonProps,
+  { sessionId, useInput, inputActions, start, startQueued, startInterview, startInterviewQueued, startGoalInterview, startGoalInterviewQueued, loadRoles, recommendRoles, openLibrary, openContext, clearSuggestion, useOptimization, useSuggestion, t }: OptimizeButtonProps,
 ) {
   const draft = useInput(input => input.draft)
   const rawQueue = useInput(input => input.queue)
   const queued = useMemo(() => queuePreviews(rawQueue), [rawQueue])
   const busy = useOptimization(snapshot => snapshot[sessionId]?.phase === 'running')
+  const suggestion = useSuggestion(snapshot => snapshot[sessionId])
+  // The tag follows the exact text the trigger wrote; the first edit makes the draft the user's own.
+  const suggested = suggestion !== undefined && draft === suggestion.text
   const [roles, setRoles] = useState<readonly PromptRoleSummary[]>([])
   const [recommendations, setRecommendations] = useState<readonly PromptRoleRecommendation[]>([])
   useEffect(() => {
@@ -120,7 +129,7 @@ export function OptimizeButton(
   const firstQueued = queued[0]
   const contextText = draft.trim() === '' && firstQueued !== undefined ? firstQueued.text : draft
   useEffect(() => {
-    if (roles.length === 0 || contextText.trim() === '') {
+    if (roles.length === 0 || contextText.trim() === '' || suggested) {
       setRecommendations([])
       return
     }
@@ -131,7 +140,7 @@ export function OptimizeButton(
       (error: unknown) => { void error; if (alive) setRecommendations([]) },
     )
     return () => { alive = false }
-  }, [roles.length, contextText, recommendRoles, sessionId])
+  }, [roles.length, contextText, recommendRoles, sessionId, suggested])
   const draftReady = draft.trim() !== ''
   const queueReady = !draftReady && queued.length > 0
   const disabled = busy || (!draftReady && !queueReady)
@@ -169,7 +178,19 @@ export function OptimizeButton(
   return (
     <Tooltip label={t(busy ? 'optimizing' : draftReady || queueReady ? 'optimize' : 'optimizeDisabled')} side="top" portal>
       <span className={css.triggerAnchor}>
-        {recommendations.length > 0 && !busy && (
+        {suggested && (
+          <span className={css.suggestion} data-testid="suggestion-badge">
+            <IconSparkleMedium size={14} />
+            <span>{t('suggestionBadge')}</span>
+            <button
+              type="button" className={css.suggestionClear} aria-label={t('suggestionClear')} data-testid="clear-suggestion"
+              onClick={() => { inputActions.setDraft(''); clearSuggestion(sessionId) }}
+            >
+              <IconCloseOutlineMedium size={14} />
+            </button>
+          </span>
+        )}
+        {recommendations.length > 0 && !busy && !suggested && (
           <span className={css.recommendRow}>
             {recommendations.map(recommendation => (
               <button

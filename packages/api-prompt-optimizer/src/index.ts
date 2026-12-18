@@ -27,6 +27,8 @@ import type {
   PromptRoleRecommendation,
   PromptRoleRecommendRequest,
   PromptRoleSummary,
+  PromptSuggestRequest,
+  PromptSuggestResult,
   PromptVerifyRequest,
   PromptVerifyResult,
 } from '@yimiliya/dsh-prompt-optimizer/types'
@@ -339,6 +341,24 @@ export default class PromptOptimizerController extends TypertRemoteService {
       signal.throwIfAborted()
       const reason = error instanceof Error ? error.message : String(error)
       throw new RemoteError('prompt-optimizer/role-evolve-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /**
+   * Offer the next-step prompt for an idle session through the capability service.
+   * @param request - session and the output language.
+   * @param signal - Client cancellation or Remote contribution disposal.
+   * @returns the suggestion with its source, or the reason the session deserves silence.
+   */
+  @Remote
+  async suggest(request: PromptSuggestRequest, signal: AbortSignal): Promise<PromptSuggestResult> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.suggest(request, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/suggest-failed', reason, { reason }, { cause: error })
     }
   }
 }

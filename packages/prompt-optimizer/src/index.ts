@@ -33,7 +33,7 @@ import type { FileSystem, FsDirEntry } from '@deepseek-ai/dsh-fs'
 import type { SkillRegistry, SkillSummary } from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import type {} from '@deepseek-ai/dsh-api-session-controller'
-import type {} from '@deepseek-ai/dsh-session-projection'
+import type { ProjectionKeySelection } from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-shell'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type {
@@ -71,6 +71,8 @@ import type {
   PromptRoleRecommendRequest,
   PromptRoleSummary,
   PromptSkipReason,
+  PromptSuggestRequest,
+  PromptSuggestResult,
   PromptVerifyRequest,
   PromptVerifyResult,
 } from './types.ts'
@@ -108,6 +110,8 @@ import {
 import type { PromptRoleRef, RoundConditioning } from './meta-prompt.ts'
 import { recommendRoles as rankRoles } from './recommend.ts'
 import { classifyModelTier, declineToOptimize } from './model-tier.ts'
+import { decideSuggestion, renderSuggestion, skippedSuggestion } from './suggest.ts'
+import type { SuggestGoalView, SuggestStateInput, SuggestTodosView } from './suggest.ts'
 import { analyzeSections, analyzeSkills, estimateTokens } from './context-check.ts'
 import { isWithin, nearestExistingFile, plainMergeText, referenceOfDetail, splitPairSubject, stripReference } from './context-fix.ts'
 import { EVAL_MAX_SAMPLES, selectEvalSamples } from './eval-pack.ts'
@@ -429,6 +433,8 @@ export interface Config {
   readonly metrics: boolean
   /** Whether adopted results persist as same-domain precedents that later rounds reference. */
   readonly precedents: boolean
+  /** Whether a next-step prompt may be offered when the agent stops with unfinished work. */
+  readonly autoSuggest: boolean
   /** Optional absolute directory distillation writes `<name>/SKILL.md` into; defaults to the session project's `.dsh/skills`. */
   readonly distillDir?: string
 }
@@ -493,6 +499,14 @@ const ROLES_MAX_ENTRIES = 500
 const ROLE_MAX_CHARS = 8000
 /** Longest output-language name accepted on one optimize request. */
 const LANGUAGE_MAX_CHARS = 40
+/** Most sessions whose last suggestion is remembered for the repeat check; the least recent fall off first. */
+const SUGGESTION_MEMORY_SESSIONS = 64
+/**
+ * Projection keys one suggestion reads. `todos` and `plan` are declared by
+ * harness plugins this package does not depend on, so the selection is cast:
+ * an unregistered key simply reads as absent.
+ */
+const SUGGESTION_PROJECTION_KEYS = ['todos', 'plan', 'inbox'] as unknown as ProjectionKeySelection
 /**
  * Absolute path of the role library bundled inside this package (`roles/`),
  * used whenever the deployment configures no `rolesDir` of its own. Resolved
@@ -757,6 +771,15 @@ interface InboxProjectionView {
   'next-step': readonly { readonly content: readonly ContentBlock[] }[]
 }
 
+/** Wire view of the plan-mode plugin's `plan` projection: whether plan mode is in force. */
+interface PlanProjectionView { active: boolean }
+
+/** Registry face the suggestion reads: the live agent behind one session id. */
+interface AgentRegistryLike { get(id: SessionId): object | undefined }
+
+/** Goal-service face the suggestion reads: the current goal of one exact live agent. */
+interface GoalServiceLike { get(agent: object): SuggestGoalView | undefined }
+
 function sessionSelectionRoute(ctx: Context, session: Session | undefined): { provider: string; model: string } | undefined {
   if (session === undefined) return undefined
   const projections = ctx.get('sessionProjections')
@@ -1006,6 +1029,7 @@ export default class PromptOptimizer extends Service {
     skipCheck: z.boolean().default(true),
     metrics: z.boolean().default(true),
     precedents: z.boolean().default(true),
+    autoSuggest: z.boolean().default(true),
     distillDir: z.string(),
   })
 
@@ -1835,6 +1859,81 @@ export default class PromptOptimizer extends Service {
     const roles = await this.loadAllRoles(signal)
     if (context.trim() === '') return []
     return rankRoles(context, roles)
+  }
+
+  /** Last suggestion offered per session, least recent first, for the repeat check. */
+  private readonly lastSuggestions = new Map<SessionId, string>()
+
+  /**
+   * Offer the prompt the user is most likely to send next, or name why the
+   * session deserves silence. Everything the decision needs is read on this
+   * side — the todo list, the session goal, the inbox, and plan mode — so the
+   * client never mirrors it. A suggestion identical to the one already offered
+   * for the session is withheld until the user asks for another.
+   * @param request - session and the output language.
+   * @param signal - caller cancellation.
+   * @returns the suggestion with its source, or the skipped result.
+   */
+  async suggest(request: PromptSuggestRequest, signal: AbortSignal): Promise<PromptSuggestResult> {
+    signal.throwIfAborted()
+    if (this.config.autoSuggest === false) return skippedSuggestion('disabled')
+    const session = this.ctx.sessions.get(request.sessionId)
+    if (session === undefined) return skippedSuggestion('session-unavailable')
+    const decision = decideSuggestion(this.suggestState(session))
+    if (decision.kind === 'silence') return skippedSuggestion(decision.reason)
+    const text = renderSuggestion(decision, normalizeLanguage(request.language))
+    if (request.regenerate !== true && this.lastSuggestions.get(session.id) === text) {
+      return skippedSuggestion('repeated')
+    }
+    this.lastSuggestions.delete(session.id)
+    this.lastSuggestions.set(session.id, text)
+    while (this.lastSuggestions.size > SUGGESTION_MEMORY_SESSIONS) {
+      const oldest = this.lastSuggestions.keys().next().value
+      if (oldest === undefined) break
+      this.lastSuggestions.delete(oldest)
+    }
+    return { text, basis: decision.basis, source: 'template' }
+  }
+
+  /**
+   * Read the host-side state one suggestion decision needs. Every projection
+   * and the goal service are optional: a host without one reports absence,
+   * and the decision stays silent rather than guessing.
+   * @param session - live session that stopped.
+   * @returns the inputs {@link decideSuggestion} reads.
+   */
+  private suggestState(session: Session): SuggestStateInput {
+    const values = this.ctx.get('sessionProjections')?.getProjections(session, SUGGESTION_PROJECTION_KEYS).values
+    const raw = values as Readonly<Record<string, unknown>> | undefined
+    const inbox = raw?.inbox as InboxProjectionView | null | undefined
+    const plan = raw?.plan as PlanProjectionView | undefined
+    return {
+      todos: raw?.todos as SuggestTodosView | undefined,
+      goal: this.currentGoal(session),
+      inboxPending: inbox != null && (inbox['next-turn'].length > 0 || inbox['next-step'].length > 0),
+      planActive: plan?.active === true,
+    }
+  }
+
+  /**
+   * Read the session's current goal through the goal service — the only
+   * reader that knows the process-local activation the armed-or-stalled
+   * decision turns on. Absent when the host composes no goal service or no
+   * live agent backs the session.
+   * @param session - live session that stopped.
+   * @returns the current goal view, or undefined.
+   */
+  private currentGoal(session: Session): SuggestGoalView | undefined {
+    const agents = this.ctx.get('agents') as AgentRegistryLike | undefined
+    const goals = this.ctx.get('goals') as GoalServiceLike | undefined
+    if (agents === undefined || goals === undefined) return undefined
+    const agent = agents.get(session.id)
+    if (agent === undefined) return undefined
+    try {
+      return goals.get(agent)
+    } catch {
+      return undefined
+    }
   }
 
   /**

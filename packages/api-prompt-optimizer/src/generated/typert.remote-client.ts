@@ -29,6 +29,8 @@ import type {
   PromptRoleRecommendation,
   PromptRoleRecommendRequest,
   PromptRoleSummary,
+  PromptSuggestRequest,
+  PromptSuggestResult,
   PromptVerifyRequest,
   PromptVerifyResult,
 } from '../types.ts'
@@ -50,6 +52,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     reportMetric: (request: PromptMetricReportRequest, signal?: AbortSignal) => Promise<RemoteResult<void>>
     runEvalPack: (request: PromptEvalRunRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptEvalRunResult>>
     savePrompt: (request: PromptLibrarySaveRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptLibraryEntry>>
+    suggest: (request: PromptSuggestRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptSuggestResult>>
     verify: (request: PromptVerifyRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptVerifyResult>>
   }
   interface TypertRemoteMap {
@@ -68,6 +71,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'promptOptimizer/reportMetric': (request: PromptMetricReportRequest, signal?: AbortSignal) => Promise<RemoteResult<void>>
     'promptOptimizer/runEvalPack': (request: PromptEvalRunRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptEvalRunResult>>
     'promptOptimizer/savePrompt': (request: PromptLibrarySaveRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptLibraryEntry>>
+    'promptOptimizer/suggest': (request: PromptSuggestRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptSuggestResult>>
     'promptOptimizer/verify': (request: PromptVerifyRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptVerifyResult>>
   }
   interface TypertRemoteNamespaceMap {
@@ -418,6 +422,23 @@ const _savePrompt_result = () => (_savePrompt_result$value ??= z.object({
   'createdAt': z.string().readonly().describe('ISO timestamp of the save.'),
   'sourceSessionId': z.string().readonly().describe('Session that produced the entry, as provenance.'),
 }))
+let _suggest_parameter_0$value
+const _suggest_parameter_0 = () => (_suggest_parameter_0$value ??= z.object({
+  'sessionId': z.string().readonly().describe('Session whose stalled work the suggestion continues; owns the request log and route fallback.'),
+  'language': z.string().readonly().optional().describe('Self-describing name of the language the suggestion must be written in (for example `中文`); absent writes the template in English.'),
+  'regenerate': z.boolean().readonly().optional().describe('True asks for an alternative to the suggestion already offered for this session; only a model round can write one.'),
+}))
+let _suggest_result$value
+const _suggest_result = () => (_suggest_result$value ??= z.object({
+  'text': z.string().readonly().describe('Suggested next prompt; empty exactly when `skipped` is true.'),
+  'basis': z.union([z.literal('todos'), z.literal('goal')]).readonly().optional().describe('Session state the suggestion continues; absent exactly when `skipped` is true.'),
+  'source': z.union([z.literal('template'), z.literal('llm')]).readonly().optional().describe('How the text was produced; absent exactly when `skipped` is true.'),
+  'skipped': z.boolean().readonly().optional().describe('True when no suggestion was offered.'),
+  'skipReason': z.union([z.literal('disabled'), z.literal('session-unavailable'), z.literal('inbox-pending'), z.literal('plan-mode'), z.literal('goal-armed'), z.literal('nothing-unfinished'), z.literal('repeated'), z.literal('model-declined')]).readonly().optional().describe('Stable reason no suggestion was offered; present exactly when `skipped` is true.'),
+  'provider': z.string().readonly().optional().describe('Exact provider route of the model that wrote the text; absent for template results and skips.'),
+  'model': z.string().readonly().optional().describe('Exact model id that wrote the text; absent for template results and skips.'),
+  'tier': z.union([z.literal('reasoning'), z.literal('local-small'), z.literal('standard')]).readonly().optional().describe('Capability tier of that route; absent for template results and skips.'),
+}))
 let _verify_parameter_0$value
 const _verify_parameter_0 = () => (_verify_parameter_0$value ??= z.object({
   'sessionId': z.string().readonly().describe('Session whose workspace the command runs in; owns the verify log.'),
@@ -507,6 +528,12 @@ const _savePrompt_parameter_0_strict = () => (_savePrompt_parameter_0_strict$val
   'sessionId': z.string().readonly(),
   'title': z.string().readonly(),
   'text': z.string().readonly(),
+}))
+let _suggest_parameter_0_strict$value
+const _suggest_parameter_0_strict = () => (_suggest_parameter_0_strict$value ??= z.strictObject({
+  'sessionId': z.string().readonly(),
+  'language': z.string().readonly().optional(),
+  'regenerate': z.boolean().readonly().optional(),
 }))
 let _optimizeCandidates_parameter_0_strict$value
 const _optimizeCandidates_parameter_0_strict = () => (_optimizeCandidates_parameter_0_strict$value ??= z.strictObject({
@@ -971,6 +998,39 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
         jsonSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, text: { type: 'string' }, createdAt: { type: 'string' }, sourceSessionId: { type: 'string' } }, required: ['id', 'title', 'text', 'createdAt', 'sourceSessionId'], additionalProperties: true },
       },
       sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 79, column: 9 },
+    },
+    'promptOptimizer/suggest': {
+      service: 'promptOptimizerController',
+      description: 'Offer the next-step prompt for an idle session through the capability service.',
+      invocation: { kind: 'direct' },
+      parameters: [
+        {
+          name: 'request',
+          description: 'session and the output language.',
+          source: 'json',
+          codec: {
+            mode: 'strict',
+            typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptSuggestRequest',
+            create: _suggest_parameter_0,
+            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, language: { type: 'string' }, regenerate: { type: 'boolean' } }, required: ['sessionId'], additionalProperties: true },
+          },
+          strictCodec: {
+            mode: 'strict',
+            typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptSuggestRequest',
+            create: _suggest_parameter_0_strict,
+            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, language: { type: 'string' }, regenerate: { type: 'boolean' } }, required: ['sessionId'], additionalProperties: false },
+          },
+        },
+      ],
+      cancellation: { parameter: 'signal' },
+      result: {
+        mode: 'strict',
+        typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptSuggestResult',
+        create: _suggest_result,
+        description: 'the suggestion with its source, or the reason the session deserves silence.',
+        jsonSchema: { type: 'object', properties: { text: { type: 'string' }, basis: { type: 'string', enum: ['todos', 'goal'] }, source: { type: 'string', enum: ['template', 'llm'] }, skipped: { type: 'boolean' }, skipReason: { type: 'string', enum: ['disabled', 'session-unavailable', 'inbox-pending', 'plan-mode', 'goal-armed', 'nothing-unfinished', 'repeated', 'model-declined'] }, provider: { type: 'string' }, model: { type: 'string' }, tier: { type: 'string', enum: ['reasoning', 'local-small', 'standard'] } }, required: ['text'], additionalProperties: true },
+      },
+      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 354, column: 9 },
     },
     'promptOptimizer/verify': {
       service: 'promptOptimizerController',

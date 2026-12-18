@@ -34,6 +34,7 @@ export const TYPERT = {
           { kind: 'method', name: 'listRoles', signature: '@Remote async listRoles(signal: AbortSignal): Promise<readonly PromptRoleSummary[]>', summary: 'List the configured roles directory\'s selectable role definitions.', jsDoc: '/** List the configured roles directory\'s selectable role definitions. */' },
           { kind: 'method', name: 'recommendRoles', signature: '@Remote async recommendRoles(request: PromptRoleRecommendRequest, signal: AbortSignal): Promise<readonly PromptRoleRecommendation[]>', summary: 'Recommend roles for the request context (draft plus pending inbox).', jsDoc: '/** Recommend roles for the request context (draft plus pending inbox). */' },
           { kind: 'method', name: 'evolveRole', signature: '@Remote async evolveRole(request: PromptRoleEvolveRequest, signal: AbortSignal): Promise<PromptRoleEvolveResult>', summary: 'Rewrite one role definition from the round\'s draft and optimized result.', jsDoc: '/** Rewrite one role definition from the round\'s draft and optimized result. */' },
+          { kind: 'method', name: 'suggest', signature: '@Remote async suggest(request: PromptSuggestRequest, signal: AbortSignal): Promise<PromptSuggestResult>', summary: 'Offer the next-step prompt for an idle session through the capability service.', jsDoc: '/** Offer the next-step prompt for an idle session through the capability service. */' },
         ],
         types: [],
       },

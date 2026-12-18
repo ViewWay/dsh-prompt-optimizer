@@ -491,10 +491,73 @@ export interface PromptEvalRunResult {
   readonly usage?: TokenUsage
 }
 
+/** Wire request for one next-step suggestion: the prompt the user is most likely to send next. */
+export interface PromptSuggestRequest {
+  /** Session whose stalled work the suggestion continues; owns the request log and route fallback. */
+  readonly sessionId: SessionId
+  /**
+   * Self-describing name of the language the suggestion must be written in (for
+   * example `中文`); absent writes the template in English.
+   */
+  readonly language?: string
+  /** True asks for an alternative to the suggestion already offered for this session; only a model round can write one. */
+  readonly regenerate?: boolean
+}
+
+/**
+ * Why no suggestion was offered; the client stays silent. Every value is a
+ * state the client cannot read on its own.
+ */
+export type PromptSuggestSkipReason =
+  /** The feature is switched off in the deployment configuration. */
+  | 'disabled'
+  /** The session is no longer live, so there is no state to continue. */
+  | 'session-unavailable'
+  /** Messages are still queued for the agent: the user already said what comes next. */
+  | 'inbox-pending'
+  /** Plan mode is in force: the agent drafts a plan for approval instead of executing work. */
+  | 'plan-mode'
+  /** An active goal is armed, so the harness continues it on its own. */
+  | 'goal-armed'
+  /** Every todo is complete and no goal is stalled. */
+  | 'nothing-unfinished'
+  /** The same suggestion was already offered for this session and not sent. */
+  | 'repeated'
+  /** A model round read the exchange and judged that no prompt should be put in the user's mouth (the agent is waiting on the user's own answer). */
+  | 'model-declined'
+
+/** Session state a suggestion continues. */
+export type PromptSuggestBasis = 'todos' | 'goal'
+
+/** How a suggestion's text was produced: `template` assembles it deterministically, `llm` has a model write it. */
+export type PromptSuggestSource = 'template' | 'llm'
+
+/** Outcome of one suggestion request. */
+export interface PromptSuggestResult {
+  /** Suggested next prompt; empty exactly when `skipped` is true. */
+  readonly text: string
+  /** Session state the suggestion continues; absent exactly when `skipped` is true. */
+  readonly basis?: PromptSuggestBasis
+  /** How the text was produced; absent exactly when `skipped` is true. */
+  readonly source?: PromptSuggestSource
+  /** True when no suggestion was offered. */
+  readonly skipped?: boolean
+  /** Stable reason no suggestion was offered; present exactly when `skipped` is true. */
+  readonly skipReason?: PromptSuggestSkipReason
+  /** Exact provider route of the model that wrote the text; absent for template results and skips. */
+  readonly provider?: string
+  /** Exact model id that wrote the text; absent for template results and skips. */
+  readonly model?: string
+  /** Capability tier of that route; absent for template results and skips. */
+  readonly tier?: ModelTier
+}
+
 /** Settings section this plugin's bundle page edits over the `prompt-optimizer` namespace. */
 export interface PromptOptimizerSettings {
   /** Role slug applied to every request carrying no explicit `role`; absent for no default. */
   readonly defaultRole?: string
+  /** Whether a next-step prompt is offered when the agent stops with unfinished work; absent means on. */
+  readonly autoSuggest?: boolean
 }
 
 /**

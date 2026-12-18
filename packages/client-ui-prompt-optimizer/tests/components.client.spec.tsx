@@ -14,6 +14,7 @@ import { PreviewPanel, type PreviewPanelProps } from '../src/client/PreviewPanel
 import { LibraryPanel, type LibraryPanelInjected, type LibraryPanelProps } from '../src/client/LibraryPanel.tsx'
 import { PromptOptimizerSettings, type PromptOptimizerSettingsProps } from '../src/client/PromptOptimizerSettings.tsx'
 import { createOptimizationStore, PromptContextPreview, PromptLibraryPreview, PromptOptimizationPreview, type OptimizationSnapshot, type OptimizationState } from '../src/client/optimization.ts'
+import { createSuggestionStore, type SuggestionSnapshot, type SuggestionState } from '../src/client/suggestion.ts'
 import { zh } from '../src/client/locales.ts'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import type { PromptOptimizeResult } from '@yimiliya/dsh-prompt-optimizer/types'
@@ -49,16 +50,26 @@ function inputActions(setDraft = vi.fn()): InputActions {
 
 type StartMock = ReturnType<typeof vi.fn<(sessionId: SessionId, text: string, apply: (text: string) => void, role?: string) => void>>
 
-function buttonProps(overrides: Partial<OptimizeButtonProps> & { draft?: string; state?: OptimizationState | undefined } = {}): {
+function buttonProps(overrides: Partial<OptimizeButtonProps> & {
+  draft?: string
+  state?: OptimizationState | undefined
+  suggestion?: SuggestionState | undefined
+} = {}): {
   props: OptimizeButtonProps
   start: StartMock
   setDraft: ReturnType<typeof vi.fn>
+  clearSuggestion: ReturnType<typeof vi.fn>
 } {
   const store = createOptimizationStore()
+  const suggestions = createSuggestionStore()
   if (overrides.state !== undefined) {
     store.update((draft) => { draft[SESSION] = overrides.state! })
   }
+  if (overrides.suggestion !== undefined) {
+    suggestions.update((draft) => { draft[SESSION] = overrides.suggestion! })
+  }
   const start = vi.fn<(sessionId: SessionId, text: string, apply: (text: string) => void, role?: string) => void>(), setDraft = vi.fn()
+  const clearSuggestion = vi.fn<(sessionId: SessionId) => void>()
   const inputState: InputState = {
     draft: overrides.draft ?? '',
     attachmentIds: [],
@@ -79,11 +90,13 @@ function buttonProps(overrides: Partial<OptimizeButtonProps> & { draft?: string;
     recommendRoles: vi.fn(async () => []),
     openLibrary: vi.fn(),
     openContext: vi.fn(),
+    clearSuggestion,
     useOptimization: <T,>(selector: (snapshot: OptimizationSnapshot) => T): T => selector(store.getSnapshot()),
+    useSuggestion: <T,>(selector: (snapshot: SuggestionSnapshot) => T): T => selector(suggestions.getSnapshot()),
     t,
-    ...Object.fromEntries(Object.entries(overrides).filter(([key]) => !['draft', 'state'].includes(key))),
+    ...Object.fromEntries(Object.entries(overrides).filter(([key]) => !['draft', 'state', 'suggestion'].includes(key))),
   }
-  return { props, start, setDraft }
+  return { props, start, setDraft, clearSuggestion }
 }
 
 describe('OptimizeButton', () => {
@@ -164,6 +177,38 @@ describe('OptimizeButton', () => {
     })
     render(<OptimizeButton {...props} />)
     return waitFor(() => { expect(screen.queryByRole('button', { name: /推荐角色/ })).toBeNull() })
+  })
+
+  it('tags a suggestion the composer still holds and clears it on demand', () => {
+    const text = '继续推进当前任务，待办清单里还有 2 项未完成：'
+    const { props, setDraft, clearSuggestion } = buttonProps({ draft: text, suggestion: { text, basis: 'todos', source: 'template' } })
+    render(<OptimizeButton {...props} />)
+
+    expect(screen.getByTestId('suggestion-badge').textContent).toContain(zh.suggestionBadge)
+
+    fireEvent.click(screen.getByRole('button', { name: zh.suggestionClear }))
+    expect(setDraft).toHaveBeenCalledExactlyOnceWith('')
+    expect(clearSuggestion).toHaveBeenCalledExactlyOnceWith(SESSION)
+  })
+
+  it('drops the tag once the draft is no longer the suggestion', () => {
+    const { props } = buttonProps({ draft: '接着做，但先别动测试', suggestion: { text: '继续推进当前任务', basis: 'todos', source: 'template' } })
+    render(<OptimizeButton {...props} />)
+    expect(screen.queryByTestId('suggestion-badge')).toBeNull()
+  })
+
+  it('ranks no roles for a suggestion and keeps the chips out of its row', async () => {
+    const text = '审阅这段 C++ 高性能代码'
+    const recommendRoles = vi.fn(async () => [{ id: 'sys-cpp-systems-engineer', name: 'C++ 高性能系统工程师', score: 7, matched: ['c++'] }])
+    const { props } = buttonProps({
+      draft: text, suggestion: { text, basis: 'todos', source: 'template' },
+      loadRoles: vi.fn(async () => [{ id: 'sys-cpp-systems-engineer', name: 'C++ 高性能系统工程师' }]),
+      recommendRoles,
+    })
+    render(<OptimizeButton {...props} />)
+    await waitFor(() => { expect(screen.getByTestId('suggestion-badge')).toBeTruthy() })
+    expect(recommendRoles).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /推荐角色/ })).toBeNull()
   })
 
   it('disables while a round for the session is running', () => {
@@ -300,7 +345,7 @@ describe('PromptOptimizerSettings', () => {
     expect(card.textContent).toContain('多候选 2 轮，推荐候选平均分 24.5')
   })
 
-  function settingsProps(section: { defaultRole?: string } = {}, roles: readonly { id: string; name: string }[] = ROLES): {
+  function settingsProps(section: PromptOptimizerSettingsSection = {}, roles: readonly { id: string; name: string }[] = ROLES): {
     props: PromptOptimizerSettingsProps
     scope: ReturnType<typeof stubConfigForm<PromptOptimizerSettingsSection>>
     form: PromptOptimizerSettingsForm
@@ -330,6 +375,44 @@ describe('PromptOptimizerSettings', () => {
     await waitFor(() => { expect(scope.mutate).toHaveBeenCalledExactlyOnceWith(
       [{ op: 'set', path: ['defaultRole'], value: 'imp-code-reviewer' }], 7,
     ) })
+  })
+
+  it('shows the accepted suggestion switch and stages an Off pick until the save', async () => {
+    const { props, scope } = settingsProps({ autoSuggest: true })
+    render(<PromptOptimizerSettings {...props} />)
+    const select = await waitFor(() => screen.getByLabelText(zh.settingsAutoSuggest))
+    expect(select).toHaveProperty('value', 'true')
+    expect(screen.queryByRole('button', { name: zh.settingsReset })).toBeNull()
+
+    fireEvent.change(select, { target: { value: 'false' } })
+    screen.getByRole('button', { name: zh.settingsSave }).click()
+    await waitFor(() => { expect(scope.mutate).toHaveBeenCalledExactlyOnceWith(
+      [{ op: 'set', path: ['autoSuggest'], value: false }], 7,
+    ) })
+  })
+
+  it('marks an overridden switch and resets it through the user layer', async () => {
+    const { props, scope } = settingsProps({ autoSuggest: false })
+    scope.publish({ status: 'ready', value: { autoSuggest: false }, base: {}, user: { autoSuggest: false }, writable: true, revision: 8 })
+    render(<PromptOptimizerSettings {...props} />)
+    const select = await waitFor(() => screen.getByLabelText(zh.settingsAutoSuggest))
+    expect(select).toHaveProperty('value', 'false')
+
+    fireEvent.click(screen.getByRole('button', { name: zh.settingsReset }))
+    expect(select).toHaveProperty('value', '')
+    expect(select.textContent).toContain(zh.settingsAutoSuggestDefault)
+    screen.getByRole('button', { name: zh.settingsSave }).click()
+    await waitFor(() => { expect(scope.mutate).toHaveBeenCalledExactlyOnceWith(
+      [{ op: 'unset', path: ['autoSuggest'] }], 8,
+    ) })
+  })
+
+  it('shows the deployment default as picked when the host serves no switch value', async () => {
+    const { props } = settingsProps()
+    render(<PromptOptimizerSettings {...props} />)
+    const select = await waitFor(() => screen.getByLabelText(zh.settingsAutoSuggest))
+    expect(select).toHaveProperty('value', '')
+    expect(select.textContent).toContain(zh.settingsAutoSuggestDefault)
   })
 
   it('marks a stored slug that no longer resolves as unavailable', async () => {
