@@ -22,6 +22,8 @@ A standalone, independently distributed plugin family. One install adds five ent
 | **Context checkup** | A deterministic, zero-LLM scan of the session's standing system prompt and invocable skills — with one-click repairs for fixable findings |
 | **Prompt library** | Save any result, then browse, insert, re-optimize or delete it from the input row |
 
+Alongside these entries runs a channel that needs no click — the **next-step suggestion**: when the agent stops with work left, the next prompt appears in the empty input box by itself, ready to send.
+
 ![The input row with a draft, role recommendation chips, and the five optimizer entries](docs/img/composer.png)
 
 Every round is reviewable, not a black box — the preview panel puts the draft and the result side by side with the change log, acceptance criteria, and matched skills:
@@ -121,6 +123,15 @@ A bundled, domain-interleaved set of fuzzy sample drafts answers "does optimizat
 
 A dedicated trigger runs the goal interview whose first question always pins the observable definition of done; the answer compiles into authoritative `goalCriteria` the rewrite must satisfy and restate, while further answers stay ordinary clarifications.
 
+### Next-step suggestion — when the agent stops, the next prompt is already in the box
+
+In the session you are viewing, when the agent finishes a turn with open todos left (or with a goal that is paused, blocked, or no longer continuing by itself), the plugin waits one second to be sure it really stopped, then writes the prompt you are most likely to send next into the **empty** input box; a box that already holds your words is never overwritten.
+
+- **When it stays silent**: a message is still queued, plan mode is on, the goal is still continuing by itself, the agent is waiting on your answer or approval, or every todo is complete; the same suggestion is never offered twice.
+- **How it is written**: by default a model drafts it from the session goal, the complete todo list, and the last few messages (`suggestMode: llm`); the model refuses when it judges the agent is waiting on a decision of yours; an unavailable, slow, or cut-off model falls back to a deterministic template. `suggestMode: template` never calls a model.
+- **How to recognise it**: a "Suggested" tag with "another" and "clear" controls appears in the input row; the moment you edit the text it becomes your own draft and the tag disappears.
+- It only acts on the session you are viewing, and the settings page switches it off entirely (`autoSuggest`).
+
 ### Skill distillation — the third rewrite of the same draft becomes a skill
 
 The host fingerprints every completed round (a one-way normalized-draft hash — never content); on the third optimization of the same draft the panel offers to distill it into a durable agent skill. One model round drafts a `SKILL.md` (frontmatter name/description plus a progressive-disclosure body), you review it, and the confirm writes it into the session project's `.dsh/skills` (or a configured `distillDir`), where the harness skill registry picks it up immediately — the recurring prompt becomes a named, invocable asset instead of another rewrite.
@@ -144,12 +155,15 @@ Every round's outcome is counted locally — adoption rate, verify pass rate, de
 | `skipCheck` | `true` | Let the decline-to-optimize precheck skip rounds it cannot improve |
 | `metrics` | `true` | Record local outcome metrics (adoption, verify, declines, interviews) for the settings card |
 | `precedents` | `true` | Remember adopted results as same-domain precedents (stored with content, unlike metrics) that later rounds reference |
+| `autoSuggest` | `true` | When the agent stops with work left, fill the empty input box with the next prompt; also switchable in the settings page |
+| `suggestMode` | `llm` | How the suggestion is written: `llm` has a model draft it (template on failure), `template` uses the deterministic template and never calls a model |
 
 ## Privacy
 
 Optimization runs are recorded in the session's own event log; treat drafts accordingly:
 
 - Every optimization round appends a `plugin:prompt-optimizer/llm-request` record containing the full draft text and the auxiliary system prompt.
+- Every model-written suggestion appends a `plugin:prompt-optimizer/suggested` record containing the session goal, the complete todo list, and the last few user and agent messages — exactly what was sent to the model.
 - Every check run appends a `plugin:prompt-optimizer/verify` record containing the executed command and its (redacted) output.
 - A declined round appends a `plugin:prompt-optimizer/skipped` record containing the stable skip reason and the draft's byte size.
 - Local metrics store one row per outcome (kind, route, tier, timestamp, count) in their own storage domain — never draft or result text. Skill links store a one-way draft fingerprint plus the skill name; repeat fingerprints are one-way hashes too.
