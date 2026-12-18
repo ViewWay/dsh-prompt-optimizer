@@ -58,6 +58,7 @@ jobs:
         run: DSH_HARNESS_ROOT=$PWD/.tmp/dsh-harness pnpm run test
 
       - name: Verify every package version matches the tag
+        id: version
         run: |
           TAG="${{ github.ref_name }}"
           FAIL=0
@@ -68,12 +69,17 @@ jobs:
               FAIL=1
             fi
           done
+          # npm tags a prerelease `latest` unless told otherwise, which would
+          # hand every range install an untested build: prereleases go to `next`.
+          DIST_TAG=latest
+          case "$TAG" in *-*) DIST_TAG=next ;; esac
+          echo "dist-tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
           exit $FAIL
 
       # Publishes the four public packages in workspace dependency order
       # (host -> api -> client -> bundle); the private root is skipped.
       # Requires the NPM_TOKEN repository secret with publish rights.
       - name: Publish all packages
-        run: pnpm -r publish --access public --no-git-checks
+        run: pnpm -r publish --access public --no-git-checks --tag "${{ steps.version.outputs.dist-tag }}"
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
