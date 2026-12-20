@@ -34,7 +34,7 @@ import type { SkillRegistry, SkillSummary } from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import type {} from '@deepseek-ai/dsh-api-session-controller'
 import type {} from '@deepseek-ai/dsh-session-projection'
-import type {} from '@deepseek-ai/dsh-shell'
+import type { ShellExecRequest, ShellSandboxInfo } from '@deepseek-ai/dsh-shell'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type {
   ModelTier,
@@ -74,6 +74,7 @@ import type {
   PromptVerifyRequest,
   PromptVerifyResult,
 } from './types.ts'
+import { PROMPT_EVAL_DEFAULT_SAMPLES } from './types.ts'
 import {
   candidateUserInput,
   critiqueSystemPrompt,
@@ -110,7 +111,7 @@ import { recommendRoles as rankRoles } from './recommend.ts'
 import { classifyModelTier, declineToOptimize } from './model-tier.ts'
 import { analyzeSections, analyzeSkills, estimateTokens } from './context-check.ts'
 import { isWithin, nearestExistingFile, plainMergeText, referenceOfDetail, splitPairSubject, stripReference } from './context-fix.ts'
-import { EVAL_MAX_SAMPLES, selectEvalSamples } from './eval-pack.ts'
+import { EVAL_MAX_SAMPLES, evaluationPair, selectEvalSamples } from './eval-pack.ts'
 import { enrichSkillHint, MAX_DETAIL_HINTS, selectSkillHints } from './skills.ts'
 import type { SkillHint } from './skills.ts'
 import { screenVerifyCommand } from './verify-policy.ts'
@@ -134,6 +135,12 @@ type PluginRecordWriter = <K extends Extract<keyof PluginRecordMap, PluginRecord
   type: K,
   data: NoInfer<PluginRecordMap[K]>,
 ) => SessionSeq
+
+type VerifySandboxPolicy = NonNullable<ShellExecRequest['sandboxPolicy']>
+
+interface VerifySandboxPolicyService {
+  resolve(request: { readonly session: Session; readonly mode: 'read-only' }): VerifySandboxPolicy
+}
 
 let sessionRecordWriter: PluginRecordWriter | undefined
 
@@ -305,7 +312,7 @@ export interface PromptOptimizerVerifyEventData {
   readonly criterion: string
   /** Fully substituted command that ran. */
   readonly command: string
-  /** True exactly when the command exited 0. */
+  /** True exactly when the command exited 0 and full read-only sandbox enforcement was reported. */
   readonly passed: boolean
   /** Exit code the command reported; null on signal death or timeout. */
   readonly exitCode: number | null
@@ -471,8 +478,6 @@ const SKILL_LINKS_MAX_ROWS = 200
 const PRECEDENTS_PER_DOMAIN = 3
 /** Most precedent rows kept on disk across every domain; the lowest-ranked beyond the cap are pruned on write. */
 const PRECEDENTS_MAX_ROWS = 100
-/** Sample count an evidence run carries when the request names none. */
-const EVAL_DEFAULT_SAMPLES = 3
 /** Metric kinds a client may report; host-written kinds are never accepted from the wire. */
 const CLIENT_METRIC_KINDS: readonly PromptMetricKind[] = ['adopted', 'rejected', 'decline-overridden']
 /** Most metric rows kept on disk; the oldest beyond the cap are pruned on write. */
@@ -1494,7 +1499,7 @@ export default class PromptOptimizer extends Service {
   async runEvalPack(request: PromptEvalRunRequest, signal: AbortSignal): Promise<PromptEvalRunResult> {
     signal.throwIfAborted()
     const session = this.ctx.sessions.get(request.sessionId)
-    const count = request.count ?? EVAL_DEFAULT_SAMPLES
+    const count = request.count ?? PROMPT_EVAL_DEFAULT_SAMPLES
     if (!Number.isInteger(count) || count < 1 || count > EVAL_MAX_SAMPLES) {
       fail('PROMPT_OPTIMIZER_BAD_EVAL_COUNT', `prompt-optimizer: count must be an integer between 1 and ${String(EVAL_MAX_SAMPLES)}`)
     }
@@ -1502,7 +1507,7 @@ export default class PromptOptimizer extends Service {
     const tier = classifyModelTier(route.provider, route.model)
     const outcomes: PromptEvalSampleOutcome[] = []
     const usages: (TokenUsage | undefined)[] = []
-    for (const sample of selectEvalSamples(count)) {
+    for (const [sampleIndex, sample] of selectEvalSamples(count).entries()) {
       signal.throwIfAborted()
       const inputBytes = Buffer.byteLength(sample.draft, 'utf8')
       const rewrite = await this.dispatchRound(session, {
@@ -1529,6 +1534,7 @@ export default class PromptOptimizer extends Service {
         fail('PROMPT_OPTIMIZER_EMPTY_RESULT', `prompt-optimizer: the evidence rewrite for sample "${sample.id}" came back empty`)
       }
       usages.push(rewrite.usage)
+      const pair = evaluationPair(sampleIndex, sample.draft, rewrite.parsed.optimizedText)
       let rawTotal: number | undefined
       let optimizedTotal: number | undefined
       try {
@@ -1538,10 +1544,7 @@ export default class PromptOptimizer extends Service {
           target: 'draft',
           round: 2,
           system: judgeSystemPrompt(),
-          input: judgeUserInput(sample.draft, [], [
-            { label: 'A', text: sample.draft },
-            { label: 'B', text: rewrite.parsed.optimizedText },
-          ]),
+          input: judgeUserInput(sample.draft, [], pair.candidates),
           inputBytes,
           previousAttempts: [],
           sessionId: request.sessionId,
@@ -1557,8 +1560,8 @@ export default class PromptOptimizer extends Service {
         const parsed = parseJudgeResponse(judgeRound.parsed.optimizedText, ['A', 'B'])
         const totalOf = (scores: { faithfulness: number; completeness: number; clarity: number } | undefined): number | undefined =>
           scores === undefined ? undefined : scores.faithfulness + scores.completeness + scores.clarity
-        rawTotal = totalOf(parsed.scores.find(entry => entry.label === 'A')?.scores)
-        optimizedTotal = totalOf(parsed.scores.find(entry => entry.label === 'B')?.scores)
+        rawTotal = totalOf(parsed.scores.find(entry => entry.label === pair.rawLabel)?.scores)
+        optimizedTotal = totalOf(parsed.scores.find(entry => entry.label === pair.optimizedLabel)?.scores)
       } catch {
         signal.throwIfAborted()
         // A failed judge degrades the sample to unscored instead of failing the run.
@@ -1655,13 +1658,14 @@ export default class PromptOptimizer extends Service {
 
   /**
    * Execute one acceptance criterion's check command in the Session's
-   * workspace through the composed shell executor, then record the outcome.
+   * workspace through a sandbox-enabled executor with a forced read-only
+   * policy, then record the outcome.
    * @param request - session, criterion statement, and fully substituted command.
    * @param signal - caller cancellation.
    * @returns the command's exit status and truncated combined output.
    * @throws when the session is gone, the command fails validation, or no
-   * shell executor is composed; a command that simply exits nonzero resolves
-   * as a failed check instead of throwing.
+   * sandbox-enabled shell and policy service are composed; a command that
+   * exits nonzero resolves as a failed check instead of throwing.
    */
   async verify(request: PromptVerifyRequest, signal: AbortSignal): Promise<PromptVerifyResult> {
     signal.throwIfAborted()
@@ -1684,35 +1688,70 @@ export default class PromptOptimizer extends Service {
     if (shell === undefined) {
       fail('PROMPT_OPTIMIZER_NO_SHELL', 'prompt-optimizer: no shell executor is composed; add a dsh-shell implementation to run check commands')
     }
+    // Reading an unregistered service off the Context throws in cordis 4.2+
+    // where earlier releases returned undefined; the absent-service path must
+    // still surface as a command block.
+    let sandboxPolicyService: VerifySandboxPolicyService | undefined
+    try {
+      sandboxPolicyService = (this.ctx as unknown as { readonly sandboxPolicy?: VerifySandboxPolicyService }).sandboxPolicy
+    } catch {
+      sandboxPolicyService = undefined
+    }
+    if (shell.sandboxMode === undefined || sandboxPolicyService === undefined) {
+      fail('PROMPT_OPTIMIZER_COMMAND_BLOCKED', 'prompt-optimizer: acceptance checks require a sandbox-enabled shell and the sandbox policy service; the command was not run')
+    }
+    let sandboxPolicy: VerifySandboxPolicy
+    try {
+      sandboxPolicy = sandboxPolicyService.resolve({ session, mode: 'read-only' })
+    } catch (error) {
+      fail('PROMPT_OPTIMIZER_COMMAND_BLOCKED', `prompt-optimizer: the read-only sandbox policy could not be resolved; the command was not run: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    if (sandboxPolicy.mode !== 'read-only') {
+      fail('PROMPT_OPTIMIZER_COMMAND_BLOCKED', 'prompt-optimizer: the sandbox policy did not resolve to read-only mode; the command was not run')
+    }
     const workdir = this.ctx.get('workingDirectory')?.get(session)
     const started = Date.now()
     let exitCode: number | null
     let timedOut: boolean
     let stdout: string
     let stderr: string
+    let sandbox: ShellSandboxInfo | undefined
     try {
       const result = await (await shell.execute(shell.resolve({
         command,
         timeoutMs: this.config.verifyTimeoutMs,
         signal,
+        sandboxPolicy,
         ...(workdir !== undefined ? { workdir } : {}),
       }))).result()
       exitCode = result.exitCode
       timedOut = result.timedOut
       stdout = result.stdout.text
       stderr = result.stderr.text
+      sandbox = result.sandbox
     } catch (error) {
       signal.throwIfAborted()
       fail('PROMPT_OPTIMIZER_VERIFY_FAILED', `prompt-optimizer: the check command could not run: ${error instanceof Error ? error.message : String(error)}`)
     }
-    const output = truncateVerifyOutput(
-      `$ ${command}\n${stdout}${stderr === '' ? '' : `\n${stderr}`}`,
-    )
+    const sandboxFailure = sandbox === undefined
+      ? 'executor did not report sandbox status'
+      : sandbox.mode !== 'read-only'
+        ? `executor reported ${sandbox.mode} mode`
+        : sandbox.denied
+          ? 'the sandbox denied a file operation'
+          : sandbox.runnerFailed === true
+            ? 'the sandbox runner failed'
+            : sandbox.enforcement !== 'full'
+              ? 'the sandbox did not confirm full enforcement'
+              : undefined
+    const verifiedOutput = sandboxFailure === undefined
+      ? `$ ${command}\n${stdout}${stderr === '' ? '' : `\n${stderr}`}`
+      : `[sandbox verification failed: ${sandboxFailure}]\n$ ${command}\n${stdout}${stderr === '' ? '' : `\n${stderr}`}`
     const verified: PromptVerifyResult = {
-      passed: exitCode === 0,
+      passed: exitCode === 0 && sandboxFailure === undefined,
       exitCode,
       timedOut,
-      output,
+      output: truncateVerifyOutput(verifiedOutput),
       durationMs: Date.now() - started,
     }
     appendPluginRecord(session, 'plugin:prompt-optimizer/verify', { criterion: request.criterion, command: redactSecrets(command), ...verified })

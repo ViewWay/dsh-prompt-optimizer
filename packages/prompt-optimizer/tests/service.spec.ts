@@ -5,7 +5,7 @@ import LlmRuntime, { LlmAdapter } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@deepseek-ai/dsh-llm'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import { SessionId } from '@deepseek-ai/dsh-session'
-import type { SessionEvent } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import { pluginRecordOf } from '@deepseek-ai/dsh-session-store'
 import PromptOptimizer from '../src/index.ts'
 import { OPTIMIZED_MARKER, CHANGES_MARKER, AC_MARKER } from '../src/meta-prompt.ts'
@@ -576,25 +576,28 @@ describe('PromptOptimizer.optimize target modes', () => {
 })
 
 /** Shell stub shape the verify tests provide through `ctx.provide('shell', …)`. */
-function shellStub(exitCode: number | null, stdout: string, stderr = '', timedOut = false): {
+function shellStub(exitCode: number | null, stdout: string, stderr = '', timedOut = false, sandboxMode: 'workspace-write' | undefined): {
+  sandboxMode: 'workspace-write' | undefined
   resolve: (request: unknown) => unknown
   execute: () => Promise<{ result: () => Promise<unknown> }>
   captured: unknown[]
 } {
   const captured: unknown[] = []
   return {
+    sandboxMode,
     captured,
     resolve: (request: unknown) => { captured.push(request); return request },
     execute: async () => ({
       result: async () => ({
         exitCode, timedOut, aborted: false, timeoutMs: 2_000,
         stdout: { text: stdout }, stderr: { text: stderr }, signal: null,
+        sandbox: { mode: 'read-only', denied: false, enforcement: 'full' },
       }),
     }),
   }
 }
 
-async function withShell(exitCode: number | null, stdout: string, stderr = '', timedOut = false): Promise<{
+async function withShell(exitCode: number | null, stdout: string, stderr = '', timedOut = false, options: { readonly sandboxPolicy?: boolean; readonly sandboxMode?: 'workspace-write' | undefined } = {}): Promise<{
   ctx: Context
   sessionId: SessionId
   shell: ReturnType<typeof shellStub>
@@ -603,11 +606,20 @@ async function withShell(exitCode: number | null, stdout: string, stderr = '', t
   onTestFinished(() => ctx.fiber.dispose())
   await mountSessionStore(ctx)
   await ctx.plugin(LlmRuntime)
-  const shell = shellStub(exitCode, stdout, stderr, timedOut)
+  const shell = shellStub(exitCode, stdout, stderr, timedOut, 'sandboxMode' in options ? options.sandboxMode : 'workspace-write')
   ctx.provide('shell', shell as never)
   ctx.provide('workingDirectory', { get: () => '/tmp/workspace' } as never)
   await ctx.plugin(PromptOptimizer, CONFIG)
   const session = await createSession(ctx, SessionId('verify-check'))
+  if (options.sandboxPolicy !== false) {
+    ctx.provide('sandboxPolicy', {
+      resolve: ({ session: activeSession, mode }: { session: Session; mode: 'read-only' }) => ({
+        mode,
+        workspaceRoot: '/tmp/workspace',
+        sessionId: activeSession.id,
+      }),
+    } as never)
+  }
   return { ctx, sessionId: session.id, shell }
 }
 
@@ -622,7 +634,11 @@ describe('PromptOptimizer.verify', () => {
     expect(result.timedOut).toBe(false)
     expect(result.output).toContain('$ ls script.sh')
     expect(result.output).toContain('ok')
-    expect(shell.captured[0]).toMatchObject({ command: 'ls script.sh', workdir: '/tmp/workspace' })
+    expect(shell.captured[0]).toMatchObject({
+      command: 'ls script.sh',
+      workdir: '/tmp/workspace',
+      sandboxPolicy: { mode: 'read-only', workspaceRoot: '/tmp/workspace' },
+    })
     const events = verifyRecords(ctx.sessions.get(sessionId)!.snapshotEvents())
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({ criterion: '脚本存在', command: 'ls script.sh', passed: true })
@@ -717,6 +733,51 @@ describe('PromptOptimizer.verify', () => {
 
     expect(shell.captured).toHaveLength(0)
     expect(verifyRecords(ctx.sessions.get(sessionId)!.snapshotEvents())).toHaveLength(0)
+  })
+
+  it('refuses to execute when the shell executor does not advertise sandboxing', async () => {
+    const { ctx, sessionId, shell } = await withShell(0, 'ok', '', false, { sandboxMode: undefined as never })
+
+    await expect(ctx.promptOptimizer.verify(
+      { sessionId, criterion: '检查', command: 'ls' }, new AbortController().signal,
+    )).rejects.toMatchObject({ code: 'PROMPT_OPTIMIZER_COMMAND_BLOCKED' })
+
+    expect(shell.captured).toHaveLength(0)
+    expect(verifyRecords(ctx.sessions.get(sessionId)!.snapshotEvents())).toHaveLength(0)
+  })
+
+  it('refuses to run when the host does not compose a sandbox policy service', async () => {
+    const { ctx, sessionId, shell } = await withShell(0, 'ok', '', false, { sandboxPolicy: false })
+
+    await expect(ctx.promptOptimizer.verify(
+      { sessionId, criterion: '检查', command: 'ls' }, new AbortController().signal,
+    )).rejects.toMatchObject({ code: 'PROMPT_OPTIMIZER_COMMAND_BLOCKED' })
+
+    expect(shell.captured).toHaveLength(0)
+  })
+
+  it.each([
+    ['missing status', undefined],
+    ['wrong mode', { mode: 'workspace-write', denied: false, enforcement: 'full' }],
+    ['denied write', { mode: 'read-only', denied: true, enforcement: 'full' }],
+    ['runner failure', { mode: 'read-only', denied: false, enforcement: 'full', runnerFailed: true }],
+    ['partial enforcement', { mode: 'read-only', denied: false, enforcement: 'partial' }],
+  ])('does not mark a run passed with %s sandbox evidence', async (_name, sandbox) => {
+    const { ctx, sessionId, shell } = await withShell(0, 'ok')
+    shell.execute = async () => ({
+      result: async () => ({
+        exitCode: 0, timedOut: false, aborted: false, timeoutMs: 2_000,
+        stdout: { text: 'ok' }, stderr: { text: '' }, signal: null, sandbox,
+      }),
+    })
+
+    const result = await ctx.promptOptimizer.verify(
+      { sessionId, criterion: '检查', command: 'ls' }, new AbortController().signal,
+    )
+
+    expect(result.passed).toBe(false)
+    expect(result.output).toContain('sandbox')
+    expect(verifyRecords(ctx.sessions.get(sessionId)!.snapshotEvents())[0]).toMatchObject({ passed: false })
   })
 })
 
@@ -1380,8 +1441,15 @@ describe('PromptOptimizer local metrics', () => {
 
   it('records verify outcomes with best-effort route provenance', async () => {
     const { ctx, table, sessionId } = await withMetrics()
-    ctx.provide('shell', shellStub(0, 'ok') as never)
+    ctx.provide('shell', shellStub(0, 'ok', '', false, 'workspace-write') as never)
     ctx.provide('workingDirectory', { get: () => '/tmp/workspace' } as never)
+    ctx.provide('sandboxPolicy', {
+      resolve: ({ session: activeSession, mode }: { session: Session; mode: 'read-only' }) => ({
+        mode,
+        workspaceRoot: '/tmp/workspace',
+        sessionId: activeSession.id,
+      }),
+    } as never)
 
     const result = await ctx.promptOptimizer.verify(
       { sessionId, criterion: '脚本存在', command: 'ls script.sh' }, new AbortController().signal,

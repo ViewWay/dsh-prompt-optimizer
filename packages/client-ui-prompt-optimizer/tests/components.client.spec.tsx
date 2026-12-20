@@ -400,6 +400,7 @@ describe('PreviewPanel', () => {
     const acceptance = screen.getByTestId('optimization-acceptance')
     expect(acceptance.textContent).toContain('脚本存在且可运行（命令核验：ls script.sh）')
     expect(acceptance.textContent).toContain('与用户确认了日志格式（人工核验）')
+    expect(screen.getByTestId('criterion-check').textContent).toContain(zh.verifyNotice)
   })
 
   it('omits the acceptance list for a criterion-free result', () => {
@@ -893,6 +894,22 @@ describe('ContextPanel', () => {
     expect(findings.textContent).toContain(zh.findingStaleReference)
     expect(findings.textContent).toContain('ref-skill')
     expect(findings.textContent).toContain('gone.md')
+  })
+
+  it('defaults to domain-wide evidence coverage and passes the selected sample count', async () => {
+    const runEvalPack = vi.fn(async () => ({
+      samples: [], improved: 0, judged: 0, provider: 'provider', model: 'model',
+    }))
+    render(<ContextPanel {...contextProps({ runEvalPack })} />)
+    await waitFor(() => { expect(screen.getByTestId('context-system')).toBeTruthy() })
+    const count = screen.getByRole('combobox', { name: zh.evalSampleCount })
+    expect((count as HTMLSelectElement).value).toBe('6')
+    expect(screen.getByTestId('eval-trigger').textContent).toBe(zh.evalRun.replace('{count}', '6'))
+
+    fireEvent.change(count, { target: { value: '12' } })
+    screen.getByTestId('eval-trigger').click()
+
+    await waitFor(() => { expect(runEvalPack).toHaveBeenCalledExactlyOnceWith(SESSION, 12) })
   })
 
   it('shows the clean state and closes through the injected verb', async () => {

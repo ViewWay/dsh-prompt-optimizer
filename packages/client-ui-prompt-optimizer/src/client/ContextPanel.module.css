@@ -84,6 +84,17 @@
   color: var(--dsw-alias-label-danger, inherit);
 }
 
+.evalCount {
+  height: 26px;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--dsw-alias-text-secondary);
+  background: var(--dsw-alias-fill-tertiary);
+  border: 1px solid var(--dsw-alias-border-subtle);
+  border-radius: 6px;
+}
+.evalCount:disabled { opacity: 0.5; }
+
 .fixBlock {
   display: flex;
   flex-direction: column;

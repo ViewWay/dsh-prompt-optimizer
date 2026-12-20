@@ -8,6 +8,11 @@
 import type { TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 
+/** Default evidence-pack size: one sample from every bundled domain. */
+export const PROMPT_EVAL_DEFAULT_SAMPLES = 6
+/** Largest evidence-pack run exposed by the service. */
+export const PROMPT_EVAL_MAX_SAMPLES = 12
+
 /** Optimization target: a chat draft (one round) or a standing system prompt (rewrite plus critique round). */
 export type PromptOptimizeTarget = 'draft' | 'system'
 
@@ -407,7 +412,7 @@ export interface PromptVerifyRequest {
 
 /** Outcome of one executed check command. */
 export interface PromptVerifyResult {
-  /** True exactly when the command exited 0. */
+  /** True exactly when the command exited 0 and full read-only sandbox enforcement was reported. */
   readonly passed: boolean
   /** Exit code the command reported; null when it died to a signal or timed out. */
   readonly exitCode: number | null

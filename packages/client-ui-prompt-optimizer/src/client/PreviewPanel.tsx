@@ -623,6 +623,7 @@ export function PreviewPanel(props: PreviewPanelProps) {
                   </span>
                   {check !== undefined
                     ? <div className={css.checkRow} data-testid="criterion-check">
+                      <span className={css.checkNotice}>{t('verifyNotice')}</span>
                       <code className={css.checkCommand} data-testid="criterion-check-command">
                         {fillPlaceholders(template, check.values)}
                       </code>

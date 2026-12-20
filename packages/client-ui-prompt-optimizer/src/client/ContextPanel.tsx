@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { PROMPT_EVAL_DEFAULT_SAMPLES, PROMPT_EVAL_MAX_SAMPLES } from '@yimiliya/dsh-prompt-optimizer/types'
 import type { PromptContextCheckResult, PromptContextFinding, PromptContextFixResult, PromptEvalRunResult } from '@yimiliya/dsh-prompt-optimizer/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PromptContextPreview } from './optimization.ts'
@@ -59,6 +60,7 @@ export function ContextPanel({ sessionId, contextCheck, contextFix, runEvalPack,
   const [fixDone, setFixDone] = useState(false)
   const [copied, setCopied] = useState(false)
   const [evalPhase, setEvalPhase] = useState<EvalPhase>({ state: 'idle' })
+  const [evalSampleCount, setEvalSampleCount] = useState(PROMPT_EVAL_DEFAULT_SAMPLES)
 
   const load = (): void => {
     setPhase('loading')
@@ -135,7 +137,7 @@ export function ContextPanel({ sessionId, contextCheck, contextFix, runEvalPack,
     setEvalPhase({ state: 'running' })
     void (async () => {
       try {
-        setEvalPhase({ state: 'done', result: await runEvalPack(sessionId) })
+        setEvalPhase({ state: 'done', result: await runEvalPack(sessionId, evalSampleCount) })
       } catch (failure) {
         setEvalPhase({ state: 'failed', error: failure instanceof Error ? failure.message : String(failure) })
       }
@@ -241,10 +243,20 @@ export function ContextPanel({ sessionId, contextCheck, contextFix, runEvalPack,
               </div>
               <div className={css.hint} data-testid="eval-pack">
                 <span className={css.sectionTitle}>{t('evalTitle')}</span>
+                <select
+                  className={css.evalCount}
+                  aria-label={t('evalSampleCount')}
+                  value={evalSampleCount}
+                  disabled={evalPhase.state === 'running'}
+                  onChange={(event) => { setEvalSampleCount(Number(event.currentTarget.value)) }}
+                >
+                  <option value={PROMPT_EVAL_DEFAULT_SAMPLES}>{PROMPT_EVAL_DEFAULT_SAMPLES}</option>
+                  <option value={PROMPT_EVAL_MAX_SAMPLES}>{PROMPT_EVAL_MAX_SAMPLES}</option>
+                </select>
                 {evalPhase.state === 'running'
                   ? <span data-testid="eval-running">{t('evalRunning')}</span>
                   : <Button size="sm" type="button" data-testid="eval-trigger" onClick={() => { startEval() }}>
-                    {t('evalRun', { count: '3' })}
+                    {t('evalRun', { count: String(evalSampleCount) })}
                   </Button>}
                 {evalPhase.state === 'failed'
                   ? <p className={css.failedText} role="alert" data-testid="eval-error">{t('evalFailed', { message: evalPhase.error })}</p>

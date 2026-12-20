@@ -30,7 +30,7 @@ Every round is reviewable, not a black box — the preview panel puts the draft 
 | --- | --- | --- |
 | Optimized text | The rewritten prompt | Read it against the draft column, section by section |
 | Changes | Each edit the model says it made | Ask per bullet: did it make the task clearer? Was anything changed that should not have been? |
-| Acceptance criteria | Conditions that define done | Mechanical ones run via the check button; the rest verify by their stated judgment point — none verifiable means suspicious |
+| Acceptance criteria | Conditions that define done | Mechanical checks require the host's sandboxed shell, force read-only mode, and count as passed only with full enforcement evidence. Read-only mode limits file writes, not network access; inspect commands before running them |
 | Skills | Installed skills matched this round | Skill mentions must use exact listed names; with none listed, the result must not invent any |
 | Critique | Revision log of the system-prompt second round | Does each revision say what changed and why? |
 
@@ -115,7 +115,7 @@ Every applied result is remembered as a same-domain precedent (best 3 per domain
 
 ### Evidence pack — does optimization actually help on this route?
 
-A bundled, domain-interleaved set of fuzzy sample drafts answers "does optimization actually help on this route?" — one click rewrites and judge-scores each sample raw-vs-optimized inside the context-checkup panel; results land in the local-metrics card, and the model-switch staleness note now points at re-running the comparison.
+A bundled set of 12 fuzzy drafts covers six domains. The context-checkup panel runs six samples by default, one per domain, and lets users select all 12; raw and rewritten drafts alternate A/B positions to reduce fixed-position bias. The current route's model still judges the pair, so this is a local diagnostic signal, not independent quality proof.
 
 ### Acceptance-first mode — pin the observable definition of done
 

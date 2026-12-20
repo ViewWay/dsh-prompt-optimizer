@@ -1,7 +1,8 @@
 /**
- * v1 safety screening for verify check commands: a coarse deny-list matched
- * over a normalized form of the command text. The screen is the host-side
- * floor beneath the user's click-through approval, not a sandbox.
+ * Defense-in-depth screening for verify commands. The service also requires
+ * a sandbox-enabled executor and explicitly requests read-only enforcement;
+ * this deny-list remains a coarse command check, not a shell parser or a
+ * network sandbox.
  * @module @yimiliya/dsh-prompt-optimizer/verify-policy
  */
 
@@ -44,9 +45,9 @@ const PROTECTED_REDIRECT_TARGETS = ['/etc/', '/usr/', '~/.ssh/', '~/.zshrc', '~/
 /**
  * Screen one fully substituted check command against the v1 deny-list.
  *
- * v1 known limits, deliberate scope: obfuscation — `$IFS` splitting,
- * character splicing beyond quote stripping, base64-decode pipes — is NOT
- * covered. This is a normalization-plus-deny-list, not a command parser.
+ * Known limits: obfuscation — `$IFS` splitting, character splicing beyond
+ * quote stripping, base64-decode pipes — is NOT covered. This is a
+ * normalization-plus-deny-list, not a command parser or a network boundary.
  *
  * @param command - fully substituted check command.
  * @returns ok unless the normalized command matches a deny rule, whose short
