@@ -80,9 +80,19 @@ function harnessPathsPlugin(): Plugin | undefined {
         // through to default resolution — npm `./src/*` exports legitimately
         // answer the leftovers.
         const pkgRoot = target.endsWith('/src/index.ts') ? target.slice(0, -'/src/index.ts'.length) : target
-        for (const candidate of new Set([target + suffix, target + stripped, pkgRoot + suffix, pkgRoot + stripped])) {
+        const bare = suffix === ''
+        // Harness 0.3+ turns the bare package root of Client packages into a
+        // Host stub (`src/index.js` exporting only `apply`) and moves the
+        // client exports to the `/client` subpath; a bare-root hit on that
+        // stub must not win the resolution.
+        const candidates = bare
+          ? [target, target + '/client', pkgRoot + '/client', target + stripped, pkgRoot + stripped]
+          : [target + suffix, target + stripped, pkgRoot + suffix, pkgRoot + stripped]
+        for (const candidate of new Set(candidates)) {
           const resolved = await this.resolve(candidate, importer, { ...options, skipSelf: true })
-          if (resolved !== null) return resolved
+          if (resolved === null) continue
+          if (bare && resolved.id.endsWith('/index.js')) continue
+          return resolved
         }
         return null
       }
