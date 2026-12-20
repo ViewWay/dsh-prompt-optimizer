@@ -79,283 +79,124 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
   }
 }
 
-let _v0$value
-const _v0 = () => (_v0$value ??= z.array(z.object({
-  'id': z.string().readonly().describe('Stable library id of the entry.'),
-  'title': z.string().readonly().describe('Human-facing title.'),
-  'text': z.string().readonly().describe('Stored prompt text.'),
-  'createdAt': z.string().readonly().describe('ISO timestamp of the save.'),
-  'sourceSessionId': z.string().readonly().describe('Session that produced the entry, as provenance.'),
-})))
-let _v1$value
-const _v1 = () => (_v1$value ??= z.array(z.object({
-  'id': z.string().readonly().describe('Role slug matching a `<slug>.md` definition file in the configured roles directory.'),
-  'name': z.string().readonly().describe('Human-facing role name parsed from the definition\'s first heading; the slug when no heading exists.'),
-})))
-let _contextCheck_parameter_0$value
-const _contextCheck_parameter_0 = () => (_contextCheck_parameter_0$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0$schema$value ??= z.object({
   'sessionId': z.string().readonly().describe('Session whose scoped system prompt and working directory scope the scan.'),
 }))
-let _contextCheck_result$value
-const _contextCheck_result = () => (_contextCheck_result$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_result$schema$value ??= z.object({
   'systemPrompt': z.object({
-    'totalChars': z.number().readonly().describe('Summed section characters.'),
-    'estimatedTokens': z.number().readonly().describe('Rough token estimate of the assembled sections.'),
-    'sections': z.array(z.object({
-      'name': z.string().readonly().describe('Contributing section name, unique within the assembly.'),
-      'chars': z.number().readonly().describe('Section text length in characters.'),
-      'share': z.number().readonly().describe('Share of the assembled sections\' total characters, 0-1.'),
-    })).readonly().describe('Per-section sizing in canonical order.'),
-  }).readonly().optional().describe('System-prompt sizing; undefined when no system-prompt service is composed.'),
+  'totalChars': z.number().readonly().describe('Summed section characters.'),
+  'estimatedTokens': z.number().readonly().describe('Rough token estimate of the assembled sections.'),
+  'sections': z.array(z.object({
+  'name': z.string().readonly(),
+  'chars': z.number().readonly(),
+  'share': z.number().readonly(),
+})).readonly().describe('Per-section sizing in canonical order.'),
+}).readonly().optional().describe('System-prompt sizing; undefined when no system-prompt service is composed.'),
   'skills': z.object({
-    'count': z.number().readonly().describe('Skills the registry listed for the session\'s working directory.'),
-    'modelInvocable': z.number().readonly().describe('Those the model may invoke.'),
-    'scannedBodies': z.number().readonly().describe('Bodies deep-read for findings.'),
-    'totalBodyChars': z.number().readonly().describe('Summed characters of the scanned bodies.'),
-  }).readonly().describe('Skill catalog sizing.'),
+  'count': z.number().readonly().describe('Skills the registry listed for the session\'s working directory.'),
+  'modelInvocable': z.number().readonly().describe('Those the model may invoke.'),
+  'scannedBodies': z.number().readonly().describe('Bodies deep-read for findings.'),
+  'totalBodyChars': z.number().readonly().describe('Summed characters of the scanned bodies.'),
+}).readonly().describe('Skill catalog sizing.'),
   'findings': z.array(z.object({
-    'kind': z.union([z.literal('oversized-section'), z.literal('duplicate-section'), z.literal('oversized-skill'), z.literal('duplicate-skill'), z.literal('stale-skill-reference')]).readonly().describe('What the finding is about.'),
-    'subject': z.string().readonly().describe('Section name, skill name, or `left ~= right` pair the finding is about.'),
-    'detail': z.string().readonly().describe('Short English detail line; the client renders the kind localized beside it.'),
-  })).readonly().describe('Findings in scan order; empty when the context is clean.'),
+  'kind': z.union([z.literal("oversized-section"), z.literal("duplicate-section"), z.literal("oversized-skill"), z.literal("duplicate-skill"), z.literal("stale-skill-reference")]).readonly().describe('What the finding is about.'),
+  'subject': z.string().readonly().describe('Section name, skill name, or `left ≈ right` pair the finding is about.'),
+  'detail': z.string().readonly().describe('Short English detail line; the client renders the kind localized beside it.'),
+})).readonly().describe('Findings in scan order; empty when the context is clean.'),
 }))
-let _contextFix_parameter_0$value
-const _contextFix_parameter_0 = () => (_contextFix_parameter_0$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0$schema$value ??= z.object({
   'sessionId': z.string().readonly().describe('Session whose scoped context the finding came from.'),
-  'kind': z.union([z.literal('stale-skill-reference'), z.literal('duplicate-skill'), z.literal('duplicate-section')]).readonly().describe('Fixable finding kind the request targets.'),
+  'kind': z.union([z.literal("duplicate-section"), z.literal("duplicate-skill"), z.literal("stale-skill-reference")]).readonly().describe('Fixable finding kind the request targets.'),
   'subject': z.string().readonly().describe('Finding subject exactly as the scan reported it.'),
   'detail': z.string().readonly().describe('Finding detail exactly as the scan reported it.'),
   'confirm': z.boolean().readonly().optional().describe('True commits the pending repair for this session and writes; absent/false returns a proposal without writing.'),
 }))
-let _contextFix_result$value
-const _contextFix_result = () => (_contextFix_result$value ??= z.object({
-  'kind': z.union([z.literal('stale-skill-reference'), z.literal('duplicate-skill'), z.literal('duplicate-section')]).readonly().describe('Fixable finding kind the repair addresses.'),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_result$schema$value ??= z.object({
+  'kind': z.union([z.literal("duplicate-section"), z.literal("duplicate-skill"), z.literal("stale-skill-reference")]).readonly().describe('Fixable finding kind the repair addresses.'),
   'subject': z.string().readonly().describe('Finding subject the repair addresses.'),
   'advisory': z.boolean().readonly().describe('True when no write path exists for this finding: the proposal is copy-only advice.'),
   'proposal': z.string().readonly().describe('Proposed replacement text: the repaired skill body, the merged skill definition, or the merged section text.'),
   'replacement': z.string().readonly().optional().describe('Existing near-name file a stale reference could be rewritten to; present only when one plausibly matches.'),
   'targetFile': z.string().readonly().optional().describe('File a confirming call rewrites; present exactly when the repair is writable.'),
   'findings': z.array(z.object({
-    'kind': z.union([z.literal('oversized-section'), z.literal('duplicate-section'), z.literal('oversized-skill'), z.literal('duplicate-skill'), z.literal('stale-skill-reference')]).readonly().describe('What the finding is about.'),
-    'subject': z.string().readonly().describe('Section name, skill name, or `left ~= right` pair the finding is about.'),
-    'detail': z.string().readonly().describe('Short English detail line; the client renders the kind localized beside it.'),
-  })).readonly().optional().describe('Fresh scan findings after a confirmed write; present only on confirm results.'),
+  'kind': z.union([z.literal("oversized-section"), z.literal("duplicate-section"), z.literal("oversized-skill"), z.literal("duplicate-skill"), z.literal("stale-skill-reference")]).readonly().describe('What the finding is about.'),
+  'subject': z.string().readonly().describe('Section name, skill name, or `left ≈ right` pair the finding is about.'),
+  'detail': z.string().readonly().describe('Short English detail line; the client renders the kind localized beside it.'),
+})).readonly().optional().describe('Fresh scan findings after a confirmed write; present only on confirm results.'),
 }))
-let _deletePrompt_parameter_0$value
-const _deletePrompt_parameter_0 = () => (_deletePrompt_parameter_0$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0$schema$value ??= z.object({
   'sessionId': z.string().readonly().describe('Session requesting the deletion.'),
   'id': z.string().readonly().describe('Library id of the entry to remove.'),
 }))
-let _deletePrompt_result$value
-const _deletePrompt_result = () => (_deletePrompt_result$value ??= z.void())
-let _distillSkill_parameter_0$value
-const _distillSkill_parameter_0 = () => (_distillSkill_parameter_0$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_result$schema$value ??= z.void())
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0$schema$value ??= z.object({
   'sessionId': z.string().readonly().describe('Session that produced the round; owns the evolution log and the distill target fallback.'),
   'draft': z.string().readonly().describe('Complete draft text the round optimized.'),
   'optimized': z.string().readonly().describe('Complete optimized text the round produced.'),
   'clarifications': z.array(z.object({
-    'question': z.string().readonly().describe('The question text exactly as the interview round asked it.'),
-    'answer': z.string().readonly().describe('The user\'s answer, verbatim.'),
-  })).readonly().optional().describe('Interview answers the round carried; they condition what the skill must preserve.'),
+  'question': z.string().readonly().describe('The question text exactly as the interview round asked it.'),
+  'answer': z.string().readonly().describe('The user\'s answer, verbatim.'),
+})).readonly().optional().describe('Interview answers the round carried; they condition what the skill must preserve.'),
   'evolveOf': z.string().readonly().optional().describe('Kebab-case name of an existing distilled skill this round evolves instead of distilling a fresh one; the confirm overwrites that skill\'s file.'),
   'confirm': z.boolean().readonly().optional().describe('True commits the pending preview for this session and writes the skill file; absent/false returns a preview without writing.'),
 }))
-let _distillSkill_result$value
-const _distillSkill_result = () => (_distillSkill_result$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_result$schema$value ??= z.object({
   'name': z.string().readonly().describe('Kebab-case skill name parsed from the produced definition.'),
   'description': z.string().readonly().describe('One-line routing description parsed from the produced definition.'),
   'bytes': z.number().readonly().describe('UTF-8 byte size of the previewed or written definition.'),
   'targetDir': z.string().readonly().describe('Directory the confirm phase writes `<name>/SKILL.md` into.'),
   'pendingDefinition': z.string().readonly().optional().describe('The previewed SKILL.md awaiting confirmation; present only on preview results.'),
 }))
-let _evolveRole_parameter_0$value
-const _evolveRole_parameter_0 = () => (_evolveRole_parameter_0$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0$schema$value ??= z.object({
   'sessionId': z.string().readonly().describe('Session that produced the round; owns the evolution log and route fallback.'),
   'role': z.string().readonly().describe('Role slug whose `<slug>.md` definition styled the round and is rewritten.'),
   'draft': z.string().readonly().describe('Complete draft text the round optimized.'),
   'optimized': z.string().readonly().describe('Complete optimized text the round produced.'),
   'confirm': z.boolean().readonly().optional().describe('True commits the pending preview for this session and role; absent/false returns a preview without writing.'),
 }))
-let _evolveRole_result$value
-const _evolveRole_result = () => (_evolveRole_result$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_result$schema$value ??= z.object({
   'role': z.string().readonly().describe('Role slug whose definition was rewritten.'),
   'name': z.string().readonly().describe('Human-facing role name parsed from the new definition\'s first heading.'),
   'bytes': z.number().readonly().describe('UTF-8 byte size of the previewed or written definition.'),
   'pendingDefinition': z.string().readonly().optional().describe('The previewed definition awaiting confirmation; present only on preview results.'),
 }))
-let _interview_parameter_0$value
-const _interview_parameter_0 = () => (_interview_parameter_0$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0$schema$value ??= z.object({
   'sessionId': z.string().readonly().describe('Session whose draft is being interviewed; owns the request log and route fallback.'),
   'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
   'language': z.string().readonly().optional().describe('Self-describing name of the language the questions must be written in (for example `中文`); absent keeps the draft\'s language.'),
-  'mode': z.literal('goal').readonly().optional().describe('`goal` pins the first question to the observable definition of done (acceptance-first interview).'),
+  'mode': z.literal("goal").readonly().optional().describe('`goal` pins the first question to the observable definition of done (acceptance-first interview).'),
 }))
-let _interview_result$value
-const _interview_result = () => (_interview_result$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_result$schema$value ??= z.object({
   'questions': z.array(z.object({
-    'text': z.string().readonly().describe('Question text in the draft\'s language, answerable by the user in one click or a short sentence.'),
-    'options': z.array(z.string()).readonly().describe('Up to four short concrete candidate answers; empty when the question needs free text.'),
-  })).readonly().describe('Parsed clarifying questions; empty when the model found nothing worth asking.'),
+  'text': z.string().readonly().describe('Question text in the draft\'s language, answerable by the user in one click or a short sentence.'),
+  'options': z.array(z.string()).readonly().describe('Up to four short concrete candidate answers; empty when the question needs free text.'),
+})).readonly().describe('Parsed clarifying questions; empty when the model found nothing worth asking.'),
   'provider': z.string().readonly().describe('Exact provider route that produced the questions.'),
   'model': z.string().readonly().describe('Exact model id that produced the questions.'),
-  'tier': z.union([z.literal('reasoning'), z.literal('local-small'), z.literal('standard')]).readonly().optional().describe('Capability tier of the route that produced the questions.'),
+  'tier': z.union([z.literal("reasoning"), z.literal("local-small"), z.literal("standard")]).readonly().optional().describe('Capability tier of the route that produced the questions.'),
   'usage': z.object({
-    'inputTokens': z.number(),
-    'outputTokens': z.number(),
-    'totalTokens': z.number().optional(),
-    'cacheReadTokens': z.number().optional(),
-    'cacheWriteTokens': z.number().optional(),
-    'reasoningTokens': z.number().optional(),
-  }).readonly().optional().describe('Usage from the stream\'s `usage` chunk; absent until one arrives.'),
+  'inputTokens': z.number(),
+  'outputTokens': z.number(),
+  'totalTokens': z.number().optional().describe('Exact full-call total including aggregate prompt and output tokens. Adapters preserve a provider total or derive it from authoritative aggregate prompt/output counters; they omit it when unavailable or inconsistent.'),
+  'cacheReadTokens': z.number().optional(),
+  'cacheWriteTokens': z.number().optional(),
+  'reasoningTokens': z.number().optional(),
+}).readonly().optional().describe('Usage from the stream\'s `usage` chunk; absent until one arrives.'),
 }))
-let _interview_parameter_0_strict$value
-const _interview_parameter_0_strict = () => (_interview_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'text': z.string().readonly(),
-  'language': z.string().readonly().optional(),
-  'mode': z.literal('goal').readonly().optional(),
-}))
-let _optimize_parameter_0$value
-const _optimize_parameter_0 = () => (_optimize_parameter_0$value ??= z.object({
-  'sessionId': z.string().readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
-  'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
-  'previousAttempts': z.array(z.string()).readonly().optional().describe('Previously rejected optimized texts, oldest first; a later round must differ from every entry.'),
-  'target': z.union([z.literal('draft'), z.literal('system')]).readonly().optional().describe('What the text is: `draft` (default) optimizes a chat message, `system` a standing system prompt with a critique round.'),
-  'role': z.string().readonly().optional().describe('Role slug whose definition styles the rewrite; absent for a generic rewrite.'),
-  'language': z.string().readonly().optional().describe('Self-describing name of the language the rewrite must be written in (for example `中文`); absent keeps the draft\'s language.'),
-  'direction': z.union([z.literal('concise'), z.literal('detailed'), z.literal('technical'), z.literal('structured'), z.literal('acceptance')]).readonly().optional().describe('Direction the next rewrite should push toward; absent applies the plain rules.'),
-  'force': z.boolean().readonly().optional().describe('True bypasses the decline-to-optimize precheck and forces a rewrite round.'),
-  'clarifications': z.array(z.object({
-    'question': z.string().readonly().describe('The question text exactly as the interview round asked it.'),
-    'answer': z.string().readonly().describe('The user\'s answer, verbatim.'),
-  })).readonly().optional().describe('Interview answers to fold into the rewrite as first-class requirements; absent for a plain round.'),
-  'goalCriteria': z.array(z.string()).readonly().optional().describe('Acceptance criteria the user defined up front (goal mode); the rewrite must satisfy and restate every one.'),
-}))
-let _optimize_result$value
-const _optimize_result = () => (_optimize_result$value ??= z.object({
-  'optimizedText': z.string().readonly().describe('Rewritten prompt text; never empty for a completed round.'),
-  'changes': z.array(z.string()).readonly().describe('Short per-change accounts in the draft\'s language; empty when the model listed none.'),
-  'acceptance': z.array(z.object({
-    'text': z.string().readonly().describe('Criterion statement in the draft\'s language.'),
-    'kind': z.union([z.literal('mechanical'), z.literal('llm')]).readonly().describe('`mechanical` when a runnable check command verifies it; `llm` when only judgment can.'),
-    'commandTemplate': z.string().readonly().optional().describe('Runnable check command for a `mechanical` criterion; absent for `llm`.'),
-  })).readonly().describe('Draft acceptance criteria for the rewritten prompt; empty when the model listed none.'),
-  'critique': z.array(z.string()).readonly().optional().describe('Critique-round revisions from `system` targets; absent for `draft` targets.'),
-  'provider': z.string().readonly().describe('Exact provider route that produced the result.'),
-  'model': z.string().readonly().describe('Exact model id that produced the result.'),
-  'role': z.string().readonly().optional().describe('Role slug that styled the round; absent when no role was requested.'),
-  'direction': z.union([z.literal('concise'), z.literal('detailed'), z.literal('technical'), z.literal('structured'), z.literal('acceptance')]).readonly().optional().describe('Direction the round applied; absent when the plain rules governed it.'),
-  'skills': z.array(z.string()).readonly().optional().describe('Names of the installed-skill hints that conditioned the round; absent when none matched.'),
-  'tier': z.union([z.literal('reasoning'), z.literal('local-small'), z.literal('standard')]).readonly().optional().describe('Capability tier of the route that produced (or would produce) the result.'),
-  'skipped': z.boolean().readonly().optional().describe('True when the precheck declined to rewrite; `optimizedText` then equals the draft verbatim.'),
-  'skipReason': z.literal('reasoning-short-clear').readonly().optional().describe('Stable reason the precheck declined; present exactly when `skipped` is true.'),
-  'suggestDistill': z.boolean().readonly().optional().describe('True when this is at least the third optimization of the same normalized draft — the panel then offers distilling it into a skill.'),
-  'suggestEvolve': z.object({
-    'name': z.string().readonly().describe('Kebab-case name of the linked distilled skill the panel offers to update.'),
-  }).readonly().optional().describe('Present when this repeat draft already has a linked distilled skill: the panel then offers updating that skill instead of distilling a fresh one.'),
-  'systemPromptStale': z.object({
-    'from': z.string().readonly().describe('Provider/model id the standing system prompt was tuned on.'),
-    'to': z.string().readonly().describe('Provider/model id of the current route.'),
-  }).readonly().optional().describe('Present when this Session\'s standing system prompt was optimized for a different model than the current route.'),
-  'usage': z.object({
-    'inputTokens': z.number(),
-    'outputTokens': z.number(),
-    'totalTokens': z.number().optional(),
-    'cacheReadTokens': z.number().optional(),
-    'cacheWriteTokens': z.number().optional(),
-    'reasoningTokens': z.number().optional(),
-  }).readonly().optional().describe('Usage from the stream\'s `usage` chunk; absent until one arrives.'),
-}))
-let _optimizeCandidates_parameter_0$value
-const _optimizeCandidates_parameter_0 = () => (_optimizeCandidates_parameter_0$value ??= z.object({
-  'sessionId': z.string().readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
-  'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
-  'count': z.number().readonly().optional().describe('How many candidates to generate; default 3, allowed 2–4.'),
-  'role': z.string().readonly().optional().describe('Role slug whose definition styles every candidate; absent for a generic rewrite.'),
-  'language': z.string().readonly().optional().describe('Self-describing name of the language every candidate must be written in (for example `中文`); absent keeps the draft\'s language.'),
-  'direction': z.union([z.literal('concise'), z.literal('detailed'), z.literal('technical'), z.literal('structured'), z.literal('acceptance')]).readonly().optional().describe('Direction every candidate pushes toward; absent applies the plain rules.'),
-  'force': z.boolean().readonly().optional().describe('True bypasses the decline-to-optimize precheck and forces the rounds.'),
-  'clarifications': z.array(z.object({
-    'question': z.string().readonly().describe('The question text exactly as the interview round asked it.'),
-    'answer': z.string().readonly().describe('The user\'s answer, verbatim.'),
-  })).readonly().optional().describe('Interview answers folded into every candidate as first-class requirements; absent for a plain round.'),
-  'goalCriteria': z.array(z.string()).readonly().optional().describe('Acceptance criteria the user defined up front (goal mode); every candidate must satisfy and restate them.'),
-}))
-let _optimizeCandidates_result$value
-const _optimizeCandidates_result = () => (_optimizeCandidates_result$value ??= z.object({
-  'candidates': z.array(z.object({
-    'label': z.string().readonly().describe('Stable candidate label: `A`, `B`, `C`, `D`.'),
-    'optimizedText': z.string().readonly().describe('Rewritten prompt text; never empty for a completed candidate.'),
-    'changes': z.array(z.string()).readonly().describe('Short per-change accounts in the draft\'s language; empty when the model listed none.'),
-    'acceptance': z.array(z.object({
-      'text': z.string().readonly().describe('Criterion statement in the draft\'s language.'),
-      'kind': z.union([z.literal('mechanical'), z.literal('llm')]).readonly().describe('`mechanical` when a runnable check command verifies it; `llm` when only judgment can.'),
-      'commandTemplate': z.string().readonly().optional().describe('Runnable check command for a `mechanical` criterion; absent for `llm`.'),
-    })).readonly().describe('Draft acceptance criteria; empty when the model listed none.'),
-    'scores': z.object({
-      'faithfulness': z.number().readonly().describe('How faithfully the candidate preserves the draft\'s stated facts and intent, adding nothing.'),
-      'completeness': z.number().readonly().describe('How completely it pins the constraints, inputs, and success criteria the draft implies.'),
-      'clarity': z.number().readonly().describe('How clear and immediately executable it is for the receiving agent.'),
-    }).readonly().optional().describe('Judge scores; absent when the judge round scored no candidate.'),
-    'total': z.number().readonly().optional().describe('Sum of the three judge scores; present exactly when `scores` is.'),
-    'pareto': z.boolean().readonly().describe('True when no scored sibling dominates this candidate on every dimension.'),
-    'recommended': z.boolean().readonly().describe('True for the single candidate the round recommends.'),
-  })).readonly().describe('Generated candidates in generation order; empty exactly when `skipped` is true.'),
-  'recommended': z.number().readonly().describe('Index into `candidates` of the recommended pick.'),
-  'judgeFailed': z.boolean().readonly().optional().describe('True when the judge round failed or produced no readable scores; candidates then carry none.'),
-  'judgeError': z.string().readonly().optional().describe('Failure message of a degraded judge round; present exactly when `judgeFailed` is true.'),
-  'provider': z.string().readonly().describe('Exact provider route that produced the candidates.'),
-  'model': z.string().readonly().describe('Exact model id that produced the candidates.'),
-  'skills': z.array(z.string()).readonly().optional().describe('Names of the installed-skill hints that conditioned the rounds; absent when none matched.'),
-  'tier': z.union([z.literal('reasoning'), z.literal('local-small'), z.literal('standard')]).readonly().optional().describe('Capability tier of the route that produced the candidates.'),
-  'skipped': z.boolean().readonly().optional().describe('True when the precheck declined the rounds; `candidates` is then empty.'),
-  'skipReason': z.literal('reasoning-short-clear').readonly().optional().describe('Stable reason the precheck declined; present exactly when `skipped` is true.'),
-  'suggestDistill': z.boolean().readonly().optional().describe('True when this is at least the third optimization of the same normalized draft — the panel then offers distilling it into a skill.'),
-  'suggestEvolve': z.object({
-    'name': z.string().readonly().describe('Kebab-case name of the linked distilled skill the panel offers to update.'),
-  }).readonly().optional().describe('Present when this repeat draft already has a linked distilled skill: the panel then offers updating that skill instead of distilling a fresh one.'),
-  'systemPromptStale': z.object({
-    'from': z.string().readonly().describe('Provider/model id the standing system prompt was tuned on.'),
-    'to': z.string().readonly().describe('Provider/model id of the current route.'),
-  }).readonly().optional().describe('Present when this Session\'s standing system prompt was optimized for a different model than the current route.'),
-  'usage': z.object({
-    'inputTokens': z.number(),
-    'outputTokens': z.number(),
-    'totalTokens': z.number().optional(),
-    'cacheReadTokens': z.number().optional(),
-    'cacheWriteTokens': z.number().optional(),
-    'reasoningTokens': z.number().optional(),
-  }).readonly().optional().describe('Usage summed over every round the call dispatched; absent until one arrives.'),
-}))
-let _recommendRoles_parameter_0$value
-const _recommendRoles_parameter_0 = () => (_recommendRoles_parameter_0$value ??= z.object({
-  'sessionId': z.string().readonly().describe('Session whose pending inbox joins the recommendation context.'),
-  'text': z.string().readonly().optional().describe('Draft text to recommend for; absent when only the inbox context applies.'),
-}))
-let _recommendRoles_result$value
-const _recommendRoles_result = () => (_recommendRoles_result$value ??= z.array(z.object({
-  'id': z.string().readonly().describe('Recommended role slug.'),
-  'name': z.string().readonly().describe('Human-facing role name.'),
-  'score': z.number().readonly().describe('Deterministic keyword-overlap score against the request context.'),
-  'matched': z.array(z.string()).readonly().describe('Context tokens that matched this role, most valuable first.'),
-})))
-let _reportMetric_parameter_0$value
-const _reportMetric_parameter_0 = () => (_reportMetric_parameter_0$value ??= z.object({
-  'sessionId': z.string().readonly().describe('Session reporting the decision; recorded as provenance.'),
-  'kind': z.union([z.literal('adopted'), z.literal('rejected'), z.literal('decline-overridden')]).readonly().describe('One of `adopted`, `rejected`, `decline-overridden` — the only client-reportable kinds.'),
-  'provider': z.string().readonly().describe('Exact provider route of the round the decision is about.'),
-  'model': z.string().readonly().describe('Exact model id of the round the decision is about.'),
-  'tier': z.union([z.literal('reasoning'), z.literal('local-small'), z.literal('standard')]).readonly().optional().describe('Capability tier of that route; absent stores `standard`.'),
-  'precedent': z.object({
-    'draft': z.string().readonly().describe('Complete draft text the adopted round optimized; the host derives the domain from it.'),
-    'optimizedText': z.string().readonly().describe('Complete adopted optimized text to persist as the precedent.'),
-    'judgeTotal': z.number().readonly().optional().describe('Judge total (0–30) of the adopted candidate when the round was a judged candidates round.'),
-  }).readonly().optional().describe('Materials of the adopted result, persisted as a same-domain precedent for later rounds; present only on adopted reports, and only while precedents are enabled.'),
-}))
-let _reportMetric_result$value
-const _reportMetric_result = () => (_reportMetric_result$value ??= z.void())
-let _listMetrics_result$value
-const _listMetrics_result = () => (_listMetrics_result$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listMetrics_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listMetrics_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listMetrics_result$schema$value ??= z.object({
   'adopted': z.number().readonly().describe('Rounds whose result the user applied to the draft.'),
   'rejected': z.number().readonly().describe('Rounds whose result the user rejected by rerunning.'),
   'declined': z.number().readonly().describe('Rounds the decline precheck talked the user out of.'),
@@ -370,191 +211,351 @@ const _listMetrics_result = () => (_listMetrics_result$value ??= z.object({
   'evolutions': z.number().readonly().describe('Linked skills updated by an evolution round.'),
   'evalRuns': z.number().readonly().describe('Evidence-pack runs, each rewriting and judging a handful of bundled samples.'),
   'evalWins': z.number().readonly().describe('Evidence samples whose optimized rewrite beat the raw draft under the judge.'),
-  'judgeAverage': z.number().readonly().nullable().describe('Mean total score (0–30) of the recommended candidate across judged rounds; null before any.'),
-  'adoptionRate': z.number().readonly().nullable().describe('`adopted / (adopted + rejected)` over the aggregated rows; null before either kind exists.'),
-  'verifyPassRate': z.number().readonly().nullable().describe('`verifyPassed / (verifyPassed + verifyFailed)`; null before either kind exists.'),
+  'judgeAverage': z.union([z.literal(null), z.number()]).readonly().describe('Mean total score (0–30) of the recommended candidate across judged rounds; null before any.'),
+  'adoptionRate': z.union([z.literal(null), z.number()]).readonly().describe('`adopted / (adopted + rejected)` over the aggregated rows; null before either kind exists.'),
+  'verifyPassRate': z.union([z.literal(null), z.number()]).readonly().describe('`verifyPassed / (verifyPassed + verifyFailed)`; null before either kind exists.'),
   'rows': z.number().readonly().describe('Metric rows the aggregate considered, oldest dropped first.'),
 }))
-let _runEvalPack_parameter_0$value
-const _runEvalPack_parameter_0 = () => (_runEvalPack_parameter_0$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listPrompts_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listPrompts_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listPrompts_result$schema$value ??= z.array(z.object({
+  'id': z.string().readonly().describe('Stable library id of the entry.'),
+  'title': z.string().readonly().describe('Human-facing title.'),
+  'text': z.string().readonly().describe('Stored prompt text.'),
+  'createdAt': z.string().readonly().describe('ISO timestamp of the save.'),
+  'sourceSessionId': z.string().readonly().describe('Session that produced the entry, as provenance.'),
+})))
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listRoles_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listRoles_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listRoles_result$schema$value ??= z.array(z.object({
+  'id': z.string().readonly().describe('Role slug matching a `<slug>.md` definition file in the configured roles directory.'),
+  'name': z.string().readonly().describe('Human-facing role name parsed from the definition\'s first heading; the slug when no heading exists.'),
+})))
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0$schema$value ??= z.object({
+  'sessionId': z.string().readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
+  'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
+  'previousAttempts': z.array(z.string()).readonly().optional().describe('Previously rejected optimized texts, oldest first; a later round must differ from every entry.'),
+  'target': z.union([z.literal("draft"), z.literal("system")]).readonly().optional().describe('What the text is: `draft` (default) optimizes a chat message, `system` a standing system prompt with a critique round.'),
+  'role': z.string().readonly().optional().describe('Role slug whose definition styles the rewrite; absent for a generic rewrite.'),
+  'language': z.string().readonly().optional().describe('Self-describing name of the language the rewrite must be written in (for example `中文`); absent keeps the draft\'s language.'),
+  'direction': z.union([z.literal("concise"), z.literal("detailed"), z.literal("technical"), z.literal("structured"), z.literal("acceptance")]).readonly().optional().describe('Direction the next rewrite should push toward; absent applies the plain rules.'),
+  'force': z.boolean().readonly().optional().describe('True bypasses the decline-to-optimize precheck and forces a rewrite round.'),
+  'clarifications': z.array(z.object({
+  'question': z.string().readonly().describe('The question text exactly as the interview round asked it.'),
+  'answer': z.string().readonly().describe('The user\'s answer, verbatim.'),
+})).readonly().optional().describe('Interview answers to fold into the rewrite as first-class requirements; absent for a plain round.'),
+  'goalCriteria': z.array(z.string()).readonly().optional().describe('Acceptance criteria the user defined up front (goal mode); the rewrite must satisfy and restate every one.'),
+}))
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_result$schema$value ??= z.object({
+  'optimizedText': z.string().readonly().describe('Rewritten prompt text; never empty for a completed round.'),
+  'changes': z.array(z.string()).readonly().describe('Short per-change accounts in the draft\'s language; empty when the model listed none.'),
+  'acceptance': z.array(z.object({
+  'text': z.string().readonly().describe('Criterion statement in the draft\'s language.'),
+  'kind': z.union([z.literal("mechanical"), z.literal("llm")]).readonly().describe('`mechanical` when a runnable check command verifies it; `llm` when only judgment can.'),
+  'commandTemplate': z.string().readonly().optional().describe('Runnable check command for a `mechanical` criterion; absent for `llm`.'),
+})).readonly().describe('Draft acceptance criteria for the rewritten prompt; empty when the model listed none.'),
+  'critique': z.array(z.string()).readonly().optional().describe('Critique-round revisions from `system` targets; absent for `draft` targets.'),
+  'provider': z.string().readonly().describe('Exact provider route that produced the result.'),
+  'model': z.string().readonly().describe('Exact model id that produced the result.'),
+  'role': z.string().readonly().optional().describe('Role slug that styled the round; absent when no role was requested.'),
+  'direction': z.union([z.literal("concise"), z.literal("detailed"), z.literal("technical"), z.literal("structured"), z.literal("acceptance")]).readonly().optional().describe('Direction the round applied; absent when the plain rules governed it.'),
+  'skills': z.array(z.string()).readonly().optional().describe('Names of the installed-skill hints that conditioned the round; absent when none matched.'),
+  'tier': z.union([z.literal("reasoning"), z.literal("local-small"), z.literal("standard")]).readonly().optional().describe('Capability tier of the route that produced (or would produce) the result.'),
+  'skipped': z.boolean().readonly().optional().describe('True when the precheck declined to rewrite; `optimizedText` then equals the draft verbatim.'),
+  'skipReason': z.literal("reasoning-short-clear").readonly().optional().describe('Stable reason the precheck declined; present exactly when `skipped` is true.'),
+  'suggestDistill': z.boolean().readonly().optional().describe('True when this is at least the third optimization of the same normalized draft — the panel then offers distilling it into a skill.'),
+  'suggestEvolve': z.object({
+  'name': z.string().readonly(),
+}).readonly().optional().describe('Present when this repeat draft already has a linked distilled skill: the panel then offers updating that skill instead of distilling a fresh one.'),
+  'systemPromptStale': z.object({
+  'from': z.string().readonly(),
+  'to': z.string().readonly(),
+}).readonly().optional().describe('Present when this Session\'s standing system prompt was optimized for a different model than the current route.'),
+  'usage': z.object({
+  'inputTokens': z.number(),
+  'outputTokens': z.number(),
+  'totalTokens': z.number().optional().describe('Exact full-call total including aggregate prompt and output tokens. Adapters preserve a provider total or derive it from authoritative aggregate prompt/output counters; they omit it when unavailable or inconsistent.'),
+  'cacheReadTokens': z.number().optional(),
+  'cacheWriteTokens': z.number().optional(),
+  'reasoningTokens': z.number().optional(),
+}).readonly().optional().describe('Usage from the stream\'s `usage` chunk; absent until one arrives.'),
+}))
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0$schema$value ??= z.object({
+  'sessionId': z.string().readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
+  'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
+  'count': z.number().readonly().optional().describe('How many candidates to generate; default 3, allowed 2–4.'),
+  'role': z.string().readonly().optional().describe('Role slug whose definition styles every candidate; absent for a generic rewrite.'),
+  'language': z.string().readonly().optional().describe('Self-describing name of the language every candidate must be written in (for example `中文`); absent keeps the draft\'s language.'),
+  'direction': z.union([z.literal("concise"), z.literal("detailed"), z.literal("technical"), z.literal("structured"), z.literal("acceptance")]).readonly().optional().describe('Direction every candidate pushes toward; absent applies the plain rules.'),
+  'force': z.boolean().readonly().optional().describe('True bypasses the decline-to-optimize precheck and forces the rounds.'),
+  'clarifications': z.array(z.object({
+  'question': z.string().readonly().describe('The question text exactly as the interview round asked it.'),
+  'answer': z.string().readonly().describe('The user\'s answer, verbatim.'),
+})).readonly().optional().describe('Interview answers folded into every candidate as first-class requirements.'),
+  'goalCriteria': z.array(z.string()).readonly().optional().describe('Acceptance criteria the user defined up front (goal mode); every candidate must satisfy and restate them.'),
+}))
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_result$schema$value ??= z.object({
+  'candidates': z.array(z.object({
+  'label': z.string().readonly().describe('Stable candidate label: `A`, `B`, `C`, `D`.'),
+  'optimizedText': z.string().readonly().describe('Rewritten prompt text; never empty for a completed candidate.'),
+  'changes': z.array(z.string()).readonly().describe('Short per-change accounts in the draft\'s language; empty when the model listed none.'),
+  'acceptance': z.array(z.object({
+  'text': z.string().readonly().describe('Criterion statement in the draft\'s language.'),
+  'kind': z.union([z.literal("mechanical"), z.literal("llm")]).readonly().describe('`mechanical` when a runnable check command verifies it; `llm` when only judgment can.'),
+  'commandTemplate': z.string().readonly().optional().describe('Runnable check command for a `mechanical` criterion; absent for `llm`.'),
+})).readonly().describe('Draft acceptance criteria; empty when the model listed none.'),
+  'scores': z.object({
+  'faithfulness': z.number().readonly().describe('How faithfully the candidate preserves the draft\'s stated facts and intent, adding nothing.'),
+  'completeness': z.number().readonly().describe('How completely it pins the constraints, inputs, and success criteria the draft implies.'),
+  'clarity': z.number().readonly().describe('How clear and immediately executable it is for the receiving agent.'),
+}).readonly().optional().describe('Judge scores; absent when the judge round scored no candidate.'),
+  'total': z.number().readonly().optional().describe('Sum of the three judge scores; present exactly when `scores` is.'),
+  'pareto': z.boolean().readonly().describe('True when no scored sibling dominates this candidate on every dimension.'),
+  'recommended': z.boolean().readonly().describe('True for the single candidate the round recommends.'),
+})).readonly().describe('Generated candidates in generation order; empty exactly when `skipped` is true.'),
+  'recommended': z.number().readonly().describe('Index into `candidates` of the recommended pick.'),
+  'judgeFailed': z.boolean().readonly().optional().describe('True when the judge round failed or produced no readable scores; candidates then carry none.'),
+  'judgeError': z.string().readonly().optional().describe('Failure message of a degraded judge round; present exactly when `judgeFailed` is true.'),
+  'provider': z.string().readonly().describe('Exact provider route that produced the candidates.'),
+  'model': z.string().readonly().describe('Exact model id that produced the candidates.'),
+  'skills': z.array(z.string()).readonly().optional().describe('Names of the installed-skill hints that conditioned the rounds; absent when none matched.'),
+  'tier': z.union([z.literal("reasoning"), z.literal("local-small"), z.literal("standard")]).readonly().optional().describe('Capability tier of the route that produced the candidates.'),
+  'skipped': z.boolean().readonly().optional().describe('True when the precheck declined the rounds; `candidates` is then empty.'),
+  'skipReason': z.literal("reasoning-short-clear").readonly().optional().describe('Stable reason the precheck declined; present exactly when `skipped` is true.'),
+  'suggestDistill': z.boolean().readonly().optional().describe('True when this is at least the third optimization of the same normalized draft — the panel then offers distilling it into a skill.'),
+  'suggestEvolve': z.object({
+  'name': z.string().readonly(),
+}).readonly().optional().describe('Present when this repeat draft already has a linked distilled skill: the panel then offers updating that skill instead of distilling a fresh one.'),
+  'systemPromptStale': z.object({
+  'from': z.string().readonly(),
+  'to': z.string().readonly(),
+}).readonly().optional().describe('Present when this Session\'s standing system prompt was optimized for a different model than the current route.'),
+  'usage': z.object({
+  'inputTokens': z.number(),
+  'outputTokens': z.number(),
+  'totalTokens': z.number().optional().describe('Exact full-call total including aggregate prompt and output tokens. Adapters preserve a provider total or derive it from authoritative aggregate prompt/output counters; they omit it when unavailable or inconsistent.'),
+  'cacheReadTokens': z.number().optional(),
+  'cacheWriteTokens': z.number().optional(),
+  'reasoningTokens': z.number().optional(),
+}).readonly().optional().describe('Usage summed over every round the call dispatched; absent until one arrives.'),
+}))
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0$schema$value ??= z.object({
+  'sessionId': z.string().readonly().describe('Session whose pending inbox joins the recommendation context.'),
+  'text': z.string().readonly().optional().describe('Draft text to recommend for; absent when only the inbox context applies.'),
+}))
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_result$schema$value ??= z.array(z.object({
+  'id': z.string().readonly().describe('Recommended role slug.'),
+  'name': z.string().readonly().describe('Human-facing role name.'),
+  'score': z.number().readonly().describe('Deterministic keyword-overlap score against the request context.'),
+  'matched': z.array(z.string()).readonly().describe('Context tokens that matched this role, most valuable first.'),
+})))
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0$schema$value ??= z.object({
+  'sessionId': z.string().readonly().describe('Session reporting the decision; recorded as provenance.'),
+  'kind': z.union([z.literal("declined"), z.literal("interviewed"), z.literal("clarified"), z.literal("verify-passed"), z.literal("verify-failed"), z.literal("candidates-generated"), z.literal("judge-score"), z.literal("distilled"), z.literal("evolved"), z.literal("eval-run"), z.literal("eval-win"), z.literal("adopted"), z.literal("rejected"), z.literal("decline-overridden")]).readonly().describe('One of `adopted`, `rejected`, `decline-overridden` — the only client-reportable kinds.'),
+  'provider': z.string().readonly().describe('Exact provider route of the round the decision is about.'),
+  'model': z.string().readonly().describe('Exact model id of the round the decision is about.'),
+  'tier': z.union([z.literal("reasoning"), z.literal("local-small"), z.literal("standard")]).readonly().optional().describe('Capability tier of that route; absent stores `standard`.'),
+  'precedent': z.object({
+  'draft': z.string().readonly().describe('Complete draft text the adopted round optimized; the host derives the domain from it.'),
+  'optimizedText': z.string().readonly().describe('Complete adopted optimized text to persist as the precedent.'),
+  'judgeTotal': z.number().readonly().optional().describe('Judge total (0–30) of the adopted candidate when the round was a judged candidates round.'),
+}).readonly().optional().describe('Materials of the adopted result, persisted as a same-domain precedent for later rounds; present only on adopted reports, and only while precedents are enabled.'),
+}))
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_result$schema$value ??= z.void())
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0$schema$value ??= z.object({
   'sessionId': z.string().readonly().describe('Session whose route the run dispatches on; owns the request log.'),
   'count': z.number().readonly().optional().describe('How many samples to run; default 3, allowed 1–6.'),
 }))
-let _runEvalPack_result$value
-const _runEvalPack_result = () => (_runEvalPack_result$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_result$schema$value ??= z.object({
   'samples': z.array(z.object({
-    'id': z.string().readonly().describe('Stable sample id the outcome belongs to.'),
-    'domain': z.string().readonly().describe('Sample\'s domain bucket.'),
-    'rawTotal': z.number().readonly().optional().describe('Judge total (0–30) of the raw draft as a prompt; absent when the judge failed.'),
-    'optimizedTotal': z.number().readonly().optional().describe('Judge total of the optimized rewrite; absent when the judge failed.'),
-    'improved': z.boolean().readonly().describe('True when the optimized total beat the raw total; false on ties, losses, and failed judges.'),
-  })).readonly().describe('Per-sample outcomes in pack order.'),
+  'id': z.string().readonly().describe('Stable sample id the outcome belongs to.'),
+  'domain': z.string().readonly().describe('Sample\'s domain bucket.'),
+  'rawTotal': z.number().readonly().optional().describe('Judge total (0–30) of the raw draft as a prompt; absent when the judge failed.'),
+  'optimizedTotal': z.number().readonly().optional().describe('Judge total of the optimized rewrite; absent when the judge failed.'),
+  'improved': z.boolean().readonly().describe('True when the optimized total beat the raw total; false on ties, losses, and failed judges.'),
+})).readonly().describe('Per-sample outcomes in pack order.'),
   'improved': z.number().readonly().describe('Samples whose optimized total beat the raw total.'),
   'judged': z.number().readonly().describe('Samples the judge scored on both sides.'),
   'provider': z.string().readonly().describe('Exact provider route the run dispatched on.'),
   'model': z.string().readonly().describe('Exact model id the run dispatched on.'),
-  'tier': z.union([z.literal('reasoning'), z.literal('local-small'), z.literal('standard')]).readonly().optional().describe('Capability tier of the route.'),
+  'tier': z.union([z.literal("reasoning"), z.literal("local-small"), z.literal("standard")]).readonly().optional().describe('Capability tier of the route.'),
   'usage': z.object({
-    'inputTokens': z.number(),
-    'outputTokens': z.number(),
-    'totalTokens': z.number().optional(),
-    'cacheReadTokens': z.number().optional(),
-    'cacheWriteTokens': z.number().optional(),
-    'reasoningTokens': z.number().optional(),
-  }).readonly().optional().describe('Usage summed over every round the run dispatched; absent until one arrives.'),
+  'inputTokens': z.number(),
+  'outputTokens': z.number(),
+  'totalTokens': z.number().optional().describe('Exact full-call total including aggregate prompt and output tokens. Adapters preserve a provider total or derive it from authoritative aggregate prompt/output counters; they omit it when unavailable or inconsistent.'),
+  'cacheReadTokens': z.number().optional(),
+  'cacheWriteTokens': z.number().optional(),
+  'reasoningTokens': z.number().optional(),
+}).readonly().optional().describe('Usage summed over every round the run dispatched; absent until one arrives.'),
 }))
-let _runEvalPack_parameter_0_strict$value
-const _runEvalPack_parameter_0_strict = () => (_runEvalPack_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'count': z.number().readonly().optional(),
-}))
-let _savePrompt_parameter_0$value
-const _savePrompt_parameter_0 = () => (_savePrompt_parameter_0$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0$schema$value ??= z.object({
   'sessionId': z.string().readonly().describe('Session that produced the entry; recorded as provenance.'),
   'title': z.string().readonly().describe('Human-facing library title; non-empty.'),
   'text': z.string().readonly().describe('Complete optimized text to store; non-empty.'),
 }))
-let _savePrompt_result$value
-const _savePrompt_result = () => (_savePrompt_result$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_result$schema$value ??= z.object({
   'id': z.string().readonly().describe('Stable library id of the entry.'),
   'title': z.string().readonly().describe('Human-facing title.'),
   'text': z.string().readonly().describe('Stored prompt text.'),
   'createdAt': z.string().readonly().describe('ISO timestamp of the save.'),
   'sourceSessionId': z.string().readonly().describe('Session that produced the entry, as provenance.'),
 }))
-let _suggest_parameter_0$value
-const _suggest_parameter_0 = () => (_suggest_parameter_0$value ??= z.object({
-  'sessionId': z.string().readonly().describe('Session whose stalled work the suggestion continues; owns the request log and route fallback.'),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_parameter_0$schema$value ??= z.object({
+  'sessionId': z.string().readonly().describe('Session whose idle conversation or stalled work the suggestion continues; owns the request log and route fallback.'),
   'language': z.string().readonly().optional().describe('Self-describing name of the language the suggestion must be written in (for example `中文`); absent writes the template in English.'),
   'regenerate': z.boolean().readonly().optional().describe('True asks for an alternative to the suggestion already offered for this session; only a model round can write one.'),
 }))
-let _suggest_result$value
-const _suggest_result = () => (_suggest_result$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_result$schema$value ??= z.object({
   'text': z.string().readonly().describe('Suggested next prompt; empty exactly when `skipped` is true.'),
-  'basis': z.union([z.literal('todos'), z.literal('goal')]).readonly().optional().describe('Session state the suggestion continues; absent exactly when `skipped` is true.'),
-  'source': z.union([z.literal('template'), z.literal('llm')]).readonly().optional().describe('How the text was produced; absent exactly when `skipped` is true.'),
+  'basis': z.union([z.literal("goal"), z.literal("todos"), z.literal("conversation")]).readonly().optional().describe('Session state the suggestion continues; absent exactly when `skipped` is true.'),
+  'source': z.union([z.literal("llm"), z.literal("template")]).readonly().optional().describe('How the text was produced; absent exactly when `skipped` is true.'),
   'skipped': z.boolean().readonly().optional().describe('True when no suggestion was offered.'),
-  'skipReason': z.union([z.literal('disabled'), z.literal('session-unavailable'), z.literal('inbox-pending'), z.literal('plan-mode'), z.literal('goal-armed'), z.literal('nothing-unfinished'), z.literal('repeated'), z.literal('model-declined')]).readonly().optional().describe('Stable reason no suggestion was offered; present exactly when `skipped` is true.'),
+  'skipReason': z.union([z.literal("disabled"), z.literal("session-unavailable"), z.literal("inbox-pending"), z.literal("plan-mode"), z.literal("goal-armed"), z.literal("nothing-unfinished"), z.literal("repeated"), z.literal("model-declined")]).readonly().optional().describe('Stable reason no suggestion was offered; present exactly when `skipped` is true.'),
   'provider': z.string().readonly().optional().describe('Exact provider route of the model that wrote the text; absent for template results and skips.'),
   'model': z.string().readonly().optional().describe('Exact model id that wrote the text; absent for template results and skips.'),
-  'tier': z.union([z.literal('reasoning'), z.literal('local-small'), z.literal('standard')]).readonly().optional().describe('Capability tier of that route; absent for template results and skips.'),
+  'tier': z.union([z.literal("reasoning"), z.literal("local-small"), z.literal("standard")]).readonly().optional().describe('Capability tier of that route; absent for template results and skips.'),
 }))
-let _verify_parameter_0$value
-const _verify_parameter_0 = () => (_verify_parameter_0$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0$schema$value ??= z.object({
   'sessionId': z.string().readonly().describe('Session whose workspace the command runs in; owns the verify log.'),
   'criterion': z.string().readonly().describe('Criterion statement the command verifies, for the log record.'),
   'command': z.string().readonly().describe('Fully substituted check command to execute.'),
 }))
-let _verify_result$value
-const _verify_result = () => (_verify_result$value ??= z.object({
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_result$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_result$schema$value ??= z.object({
   'passed': z.boolean().readonly().describe('True exactly when the command exited 0.'),
   'exitCode': z.union([z.literal(null), z.number()]).readonly().describe('Exit code the command reported; null when it died to a signal or timed out.'),
   'timedOut': z.boolean().readonly().describe('True when the verify deadline, not the command, ended the run.'),
   'output': z.string().readonly().describe('Combined stdout and stderr, truncated to the service\'s output cap.'),
   'durationMs': z.number().readonly().describe('Wall time from dispatch to completion.'),
 }))
-let _contextCheck_parameter_0_strict$value
-const _contextCheck_parameter_0_strict = () => (_contextCheck_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session whose scoped system prompt and working directory scope the scan.'),
 }))
-let _contextFix_parameter_0_strict$value
-const _contextFix_parameter_0_strict = () => (_contextFix_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'kind': z.union([z.literal('stale-skill-reference'), z.literal('duplicate-skill'), z.literal('duplicate-section')]).readonly(),
-  'subject': z.string().readonly(),
-  'detail': z.string().readonly(),
-  'confirm': z.boolean().readonly().optional(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session whose scoped context the finding came from.'),
+  'kind': z.union([z.literal("duplicate-section"), z.literal("duplicate-skill"), z.literal("stale-skill-reference")]).readonly().describe('Fixable finding kind the request targets.'),
+  'subject': z.string().readonly().describe('Finding subject exactly as the scan reported it.'),
+  'detail': z.string().readonly().describe('Finding detail exactly as the scan reported it.'),
+  'confirm': z.boolean().readonly().optional().describe('True commits the pending repair for this session and writes; absent/false returns a proposal without writing.'),
 }))
-let _deletePrompt_parameter_0_strict$value
-const _deletePrompt_parameter_0_strict = () => (_deletePrompt_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'id': z.string().readonly(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session requesting the deletion.'),
+  'id': z.string().readonly().describe('Library id of the entry to remove.'),
 }))
-let _distillSkill_parameter_0_strict$value
-const _distillSkill_parameter_0_strict = () => (_distillSkill_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'draft': z.string().readonly(),
-  'optimized': z.string().readonly(),
-  'clarifications': z.array(z.object({
-    'question': z.string().readonly(),
-    'answer': z.string().readonly(),
-  })).readonly().optional(),
-  'evolveOf': z.string().readonly().optional(),
-  'confirm': z.boolean().readonly().optional(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session that produced the round; owns the evolution log and the distill target fallback.'),
+  'draft': z.string().readonly().describe('Complete draft text the round optimized.'),
+  'optimized': z.string().readonly().describe('Complete optimized text the round produced.'),
+  'clarifications': z.array(z.strictObject({
+  'question': z.string().readonly().describe('The question text exactly as the interview round asked it.'),
+  'answer': z.string().readonly().describe('The user\'s answer, verbatim.'),
+})).readonly().optional().describe('Interview answers the round carried; they condition what the skill must preserve.'),
+  'evolveOf': z.string().readonly().optional().describe('Kebab-case name of an existing distilled skill this round evolves instead of distilling a fresh one; the confirm overwrites that skill\'s file.'),
+  'confirm': z.boolean().readonly().optional().describe('True commits the pending preview for this session and writes the skill file; absent/false returns a preview without writing.'),
 }))
-let _evolveRole_parameter_0_strict$value
-const _evolveRole_parameter_0_strict = () => (_evolveRole_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'role': z.string().readonly(),
-  'draft': z.string().readonly(),
-  'optimized': z.string().readonly(),
-  'confirm': z.boolean().readonly().optional(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session that produced the round; owns the evolution log and route fallback.'),
+  'role': z.string().readonly().describe('Role slug whose `<slug>.md` definition styled the round and is rewritten.'),
+  'draft': z.string().readonly().describe('Complete draft text the round optimized.'),
+  'optimized': z.string().readonly().describe('Complete optimized text the round produced.'),
+  'confirm': z.boolean().readonly().optional().describe('True commits the pending preview for this session and role; absent/false returns a preview without writing.'),
 }))
-let _optimize_parameter_0_strict$value
-const _optimize_parameter_0_strict = () => (_optimize_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'text': z.string().readonly(),
-  'previousAttempts': z.array(z.string()).readonly().optional(),
-  'target': z.union([z.literal('draft'), z.literal('system')]).readonly().optional(),
-  'role': z.string().readonly().optional(),
-  'language': z.string().readonly().optional(),
-  'direction': z.union([z.literal('concise'), z.literal('detailed'), z.literal('technical'), z.literal('structured'), z.literal('acceptance')]).readonly().optional(),
-  'force': z.boolean().readonly().optional(),
-  'clarifications': z.array(z.object({
-    'question': z.string().readonly(),
-    'answer': z.string().readonly(),
-  })).readonly().optional(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session whose draft is being interviewed; owns the request log and route fallback.'),
+  'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
+  'language': z.string().readonly().optional().describe('Self-describing name of the language the questions must be written in (for example `中文`); absent keeps the draft\'s language.'),
+  'mode': z.literal("goal").readonly().optional().describe('`goal` pins the first question to the observable definition of done (acceptance-first interview).'),
 }))
-let _recommendRoles_parameter_0_strict$value
-const _recommendRoles_parameter_0_strict = () => (_recommendRoles_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'text': z.string().readonly().optional(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
+  'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
+  'previousAttempts': z.array(z.string()).readonly().optional().describe('Previously rejected optimized texts, oldest first; a later round must differ from every entry.'),
+  'target': z.union([z.literal("draft"), z.literal("system")]).readonly().optional().describe('What the text is: `draft` (default) optimizes a chat message, `system` a standing system prompt with a critique round.'),
+  'role': z.string().readonly().optional().describe('Role slug whose definition styles the rewrite; absent for a generic rewrite.'),
+  'language': z.string().readonly().optional().describe('Self-describing name of the language the rewrite must be written in (for example `中文`); absent keeps the draft\'s language.'),
+  'direction': z.union([z.literal("concise"), z.literal("detailed"), z.literal("technical"), z.literal("structured"), z.literal("acceptance")]).readonly().optional().describe('Direction the next rewrite should push toward; absent applies the plain rules.'),
+  'force': z.boolean().readonly().optional().describe('True bypasses the decline-to-optimize precheck and forces a rewrite round.'),
+  'clarifications': z.array(z.strictObject({
+  'question': z.string().readonly().describe('The question text exactly as the interview round asked it.'),
+  'answer': z.string().readonly().describe('The user\'s answer, verbatim.'),
+})).readonly().optional().describe('Interview answers to fold into the rewrite as first-class requirements; absent for a plain round.'),
+  'goalCriteria': z.array(z.string()).readonly().optional().describe('Acceptance criteria the user defined up front (goal mode); the rewrite must satisfy and restate every one.'),
 }))
-let _reportMetric_parameter_0_strict$value
-const _reportMetric_parameter_0_strict = () => (_reportMetric_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'kind': z.union([z.literal('adopted'), z.literal('rejected'), z.literal('decline-overridden')]).readonly(),
-  'provider': z.string().readonly(),
-  'model': z.string().readonly(),
-  'tier': z.union([z.literal('reasoning'), z.literal('local-small'), z.literal('standard')]).readonly().optional(),
-  'precedent': z.object({
-    'draft': z.string().readonly(),
-    'optimizedText': z.string().readonly(),
-    'judgeTotal': z.number().readonly().optional(),
-  }).readonly().optional(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
+  'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
+  'count': z.number().readonly().optional().describe('How many candidates to generate; default 3, allowed 2–4.'),
+  'role': z.string().readonly().optional().describe('Role slug whose definition styles every candidate; absent for a generic rewrite.'),
+  'language': z.string().readonly().optional().describe('Self-describing name of the language every candidate must be written in (for example `中文`); absent keeps the draft\'s language.'),
+  'direction': z.union([z.literal("concise"), z.literal("detailed"), z.literal("technical"), z.literal("structured"), z.literal("acceptance")]).readonly().optional().describe('Direction every candidate pushes toward; absent applies the plain rules.'),
+  'force': z.boolean().readonly().optional().describe('True bypasses the decline-to-optimize precheck and forces the rounds.'),
+  'clarifications': z.array(z.strictObject({
+  'question': z.string().readonly().describe('The question text exactly as the interview round asked it.'),
+  'answer': z.string().readonly().describe('The user\'s answer, verbatim.'),
+})).readonly().optional().describe('Interview answers folded into every candidate as first-class requirements.'),
+  'goalCriteria': z.array(z.string()).readonly().optional().describe('Acceptance criteria the user defined up front (goal mode); every candidate must satisfy and restate them.'),
 }))
-let _savePrompt_parameter_0_strict$value
-const _savePrompt_parameter_0_strict = () => (_savePrompt_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'title': z.string().readonly(),
-  'text': z.string().readonly(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session whose pending inbox joins the recommendation context.'),
+  'text': z.string().readonly().optional().describe('Draft text to recommend for; absent when only the inbox context applies.'),
 }))
-let _suggest_parameter_0_strict$value
-const _suggest_parameter_0_strict = () => (_suggest_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'language': z.string().readonly().optional(),
-  'regenerate': z.boolean().readonly().optional(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session reporting the decision; recorded as provenance.'),
+  'kind': z.union([z.literal("declined"), z.literal("interviewed"), z.literal("clarified"), z.literal("verify-passed"), z.literal("verify-failed"), z.literal("candidates-generated"), z.literal("judge-score"), z.literal("distilled"), z.literal("evolved"), z.literal("eval-run"), z.literal("eval-win"), z.literal("adopted"), z.literal("rejected"), z.literal("decline-overridden")]).readonly().describe('One of `adopted`, `rejected`, `decline-overridden` — the only client-reportable kinds.'),
+  'provider': z.string().readonly().describe('Exact provider route of the round the decision is about.'),
+  'model': z.string().readonly().describe('Exact model id of the round the decision is about.'),
+  'tier': z.union([z.literal("reasoning"), z.literal("local-small"), z.literal("standard")]).readonly().optional().describe('Capability tier of that route; absent stores `standard`.'),
+  'precedent': z.strictObject({
+  'draft': z.string().readonly().describe('Complete draft text the adopted round optimized; the host derives the domain from it.'),
+  'optimizedText': z.string().readonly().describe('Complete adopted optimized text to persist as the precedent.'),
+  'judgeTotal': z.number().readonly().optional().describe('Judge total (0–30) of the adopted candidate when the round was a judged candidates round.'),
+}).readonly().optional().describe('Materials of the adopted result, persisted as a same-domain precedent for later rounds; present only on adopted reports, and only while precedents are enabled.'),
 }))
-let _optimizeCandidates_parameter_0_strict$value
-const _optimizeCandidates_parameter_0_strict = () => (_optimizeCandidates_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'text': z.string().readonly(),
-  'count': z.number().readonly().optional(),
-  'role': z.string().readonly().optional(),
-  'language': z.string().readonly().optional(),
-  'direction': z.union([z.literal('concise'), z.literal('detailed'), z.literal('technical'), z.literal('structured'), z.literal('acceptance')]).readonly().optional(),
-  'force': z.boolean().readonly().optional(),
-  'clarifications': z.array(z.object({
-    'question': z.string().readonly(),
-    'answer': z.string().readonly(),
-  })).readonly().optional(),
-  'goalCriteria': z.array(z.string()).readonly().optional(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session whose route the run dispatches on; owns the request log.'),
+  'count': z.number().readonly().optional().describe('How many samples to run; default 3, allowed 1–6.'),
 }))
-let _verify_parameter_0_strict$value
-const _verify_parameter_0_strict = () => (_verify_parameter_0_strict$value ??= z.strictObject({
-  'sessionId': z.string().readonly(),
-  'criterion': z.string().readonly(),
-  'command': z.string().readonly(),
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session that produced the entry; recorded as provenance.'),
+  'title': z.string().readonly().describe('Human-facing library title; non-empty.'),
+  'text': z.string().readonly().describe('Complete optimized text to store; non-empty.'),
+}))
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session whose idle conversation or stalled work the suggestion continues; owns the request log and route fallback.'),
+  'language': z.string().readonly().optional().describe('Self-describing name of the language the suggestion must be written in (for example `中文`); absent writes the template in English.'),
+  'regenerate': z.boolean().readonly().optional().describe('True asks for an alternative to the suggestion already offered for this session; only a model round can write one.'),
+}))
+let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0_strict$schema$value
+const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0_strict$schema$value ??= z.strictObject({
+  'sessionId': z.string().readonly().describe('Session whose workspace the command runs in; owns the verify log.'),
+  'criterion': z.string().readonly().describe('Criterion statement the command verifies, for the log record.'),
+  'command': z.string().readonly().describe('Fully substituted check command to execute.'),
 }))
 
 export const TYPERT_REMOTE = createTypertRemoteInfo({
@@ -572,14 +573,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptContextCheckRequest',
-            create: _contextCheck_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' } }, required: ['sessionId'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose scoped system prompt and working directory scope the scan."}},"required":["sessionId"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptContextCheckRequest',
-            create: _contextCheck_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' } }, required: ['sessionId'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose scoped system prompt and working directory scope the scan."}},"required":["sessionId"],"additionalProperties":false},
           },
         },
       ],
@@ -587,11 +588,11 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptContextCheckResult',
-        create: _contextCheck_result,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_result$schema,
         description: 'sizing for both inputs plus findings; empty findings mean clean.',
-        jsonSchema: { type: 'object', properties: { systemPrompt: { type: 'object', properties: { totalChars: { type: 'number' }, estimatedTokens: { type: 'number' }, sections: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, chars: { type: 'number' }, share: { type: 'number' } }, required: ['name', 'chars', 'share'], additionalProperties: true } } }, required: ['totalChars', 'estimatedTokens', 'sections'], additionalProperties: true }, skills: { type: 'object', properties: { count: { type: 'number' }, modelInvocable: { type: 'number' }, scannedBodies: { type: 'number' }, totalBodyChars: { type: 'number' } }, required: ['count', 'modelInvocable', 'scannedBodies', 'totalBodyChars'], additionalProperties: true }, findings: { type: 'array', items: { type: 'object', properties: { kind: { type: 'string', enum: ['oversized-section', 'duplicate-section', 'oversized-skill', 'duplicate-skill', 'stale-skill-reference'] }, subject: { type: 'string' }, detail: { type: 'string' } }, required: ['kind', 'subject', 'detail'], additionalProperties: true } } }, required: ['skills', 'findings'], additionalProperties: true },
+        jsonSchema: {"type":"object","properties":{"systemPrompt":{"type":"object","properties":{"totalChars":{"type":"number","description":"Summed section characters."},"estimatedTokens":{"type":"number","description":"Rough token estimate of the assembled sections."},"sections":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"chars":{"type":"number"},"share":{"type":"number"}},"required":["name","chars","share"],"additionalProperties":true},"description":"Per-section sizing in canonical order."}},"required":["totalChars","estimatedTokens","sections"],"additionalProperties":true,"description":"System-prompt sizing; undefined when no system-prompt service is composed."},"skills":{"type":"object","properties":{"count":{"type":"number","description":"Skills the registry listed for the session's working directory."},"modelInvocable":{"type":"number","description":"Those the model may invoke."},"scannedBodies":{"type":"number","description":"Bodies deep-read for findings."},"totalBodyChars":{"type":"number","description":"Summed characters of the scanned bodies."}},"required":["count","modelInvocable","scannedBodies","totalBodyChars"],"additionalProperties":true,"description":"Skill catalog sizing."},"findings":{"type":"array","items":{"type":"object","properties":{"kind":{"type":"string","enum":["oversized-section","duplicate-section","oversized-skill","duplicate-skill","stale-skill-reference"],"description":"What the finding is about."},"subject":{"type":"string","description":"Section name, skill name, or `left ≈ right` pair the finding is about."},"detail":{"type":"string","description":"Short English detail line; the client renders the kind localized beside it."}},"required":["kind","subject","detail"],"additionalProperties":true},"description":"Findings in scan order; empty when the context is clean."}},"required":["skills","findings"],"additionalProperties":true},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 176, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":190,"column":9},
     },
     'promptOptimizer/contextFix': {
       service: 'promptOptimizerController',
@@ -605,14 +606,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptContextFixRequest',
-            create: _contextFix_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, kind: { type: 'string', enum: ['stale-skill-reference', 'duplicate-skill', 'duplicate-section'] }, subject: { type: 'string' }, detail: { type: 'string' }, confirm: { type: 'boolean' } }, required: ['sessionId', 'kind', 'subject', 'detail'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose scoped context the finding came from."},"kind":{"type":"string","enum":["duplicate-section","duplicate-skill","stale-skill-reference"],"description":"Fixable finding kind the request targets."},"subject":{"type":"string","description":"Finding subject exactly as the scan reported it."},"detail":{"type":"string","description":"Finding detail exactly as the scan reported it."},"confirm":{"type":"boolean","description":"True commits the pending repair for this session and writes; absent/false returns a proposal without writing."}},"required":["sessionId","kind","subject","detail"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptContextFixRequest',
-            create: _contextFix_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, kind: { type: 'string', enum: ['stale-skill-reference', 'duplicate-skill', 'duplicate-section'] }, subject: { type: 'string' }, detail: { type: 'string' }, confirm: { type: 'boolean' } }, required: ['sessionId', 'kind', 'subject', 'detail'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose scoped context the finding came from."},"kind":{"type":"string","enum":["duplicate-section","duplicate-skill","stale-skill-reference"],"description":"Fixable finding kind the request targets."},"subject":{"type":"string","description":"Finding subject exactly as the scan reported it."},"detail":{"type":"string","description":"Finding detail exactly as the scan reported it."},"confirm":{"type":"boolean","description":"True commits the pending repair for this session and writes; absent/false returns a proposal without writing."}},"required":["sessionId","kind","subject","detail"],"additionalProperties":false},
           },
         },
       ],
@@ -620,44 +621,11 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptContextFixResult',
-        create: _contextFix_result,
-        description: 'the repair proposal on previews; the written repair plus fresh findings on confirms.',
-        jsonSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['stale-skill-reference', 'duplicate-skill', 'duplicate-section'] }, subject: { type: 'string' }, advisory: { type: 'boolean' }, proposal: { type: 'string' }, replacement: { type: 'string' }, targetFile: { type: 'string' }, findings: { type: 'array', items: { type: 'object', properties: { kind: { type: 'string', enum: ['oversized-section', 'duplicate-section', 'oversized-skill', 'duplicate-skill', 'stale-skill-reference'] }, subject: { type: 'string' }, detail: { type: 'string' } }, required: ['kind', 'subject', 'detail'], additionalProperties: true } } }, required: ['kind', 'subject', 'advisory', 'proposal'], additionalProperties: true },
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_result$schema,
+        description: 'the proposal on previews; the written repair plus fresh findings on confirms.',
+        jsonSchema: {"type":"object","properties":{"kind":{"type":"string","enum":["duplicate-section","duplicate-skill","stale-skill-reference"],"description":"Fixable finding kind the repair addresses."},"subject":{"type":"string","description":"Finding subject the repair addresses."},"advisory":{"type":"boolean","description":"True when no write path exists for this finding: the proposal is copy-only advice."},"proposal":{"type":"string","description":"Proposed replacement text: the repaired skill body, the merged skill definition, or the merged section text."},"replacement":{"type":"string","description":"Existing near-name file a stale reference could be rewritten to; present only when one plausibly matches."},"targetFile":{"type":"string","description":"File a confirming call rewrites; present exactly when the repair is writable."},"findings":{"type":"array","items":{"type":"object","properties":{"kind":{"type":"string","enum":["oversized-section","duplicate-section","oversized-skill","duplicate-skill","stale-skill-reference"],"description":"What the finding is about."},"subject":{"type":"string","description":"Section name, skill name, or `left ≈ right` pair the finding is about."},"detail":{"type":"string","description":"Short English detail line; the client renders the kind localized beside it."}},"required":["kind","subject","detail"],"additionalProperties":true},"description":"Fresh scan findings after a confirmed write; present only on confirm results."}},"required":["kind","subject","advisory","proposal"],"additionalProperties":true},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 194, column: 9 },
-    },
-    'promptOptimizer/runEvalPack': {
-      service: 'promptOptimizerController',
-      description: 'Run the bundled evidence pack through the capability service: every sample gets one rewrite round plus one judge round scoring the raw draft against the rewrite, so the settings card shows whether optimization measurably helps the current route.',
-      invocation: { kind: 'direct' },
-      parameters: [
-        {
-          name: 'request',
-          description: 'session and optional sample count.',
-          source: 'json',
-          codec: {
-            mode: 'strict',
-            typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptEvalRunRequest',
-            create: _runEvalPack_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, count: { type: 'number' } }, required: ['sessionId'], additionalProperties: true },
-          },
-          strictCodec: {
-            mode: 'strict',
-            typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptEvalRunRequest',
-            create: _runEvalPack_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, count: { type: 'number' } }, required: ['sessionId'], additionalProperties: false },
-          },
-        },
-      ],
-      cancellation: { parameter: 'signal' },
-      result: {
-        mode: 'strict',
-        typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptEvalRunResult',
-        create: _runEvalPack_result,
-        description: 'per-sample outcomes with the improved and judged totals.',
-        jsonSchema: { type: 'object', properties: { samples: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, domain: { type: 'string' }, rawTotal: { type: 'number' }, optimizedTotal: { type: 'number' }, improved: { type: 'boolean' } }, required: ['id', 'domain', 'improved'], additionalProperties: true } }, improved: { type: 'number' }, judged: { type: 'number' }, provider: { type: 'string' }, model: { type: 'string' }, tier: { type: 'string', enum: ['reasoning', 'local-small', 'standard'] }, usage: { type: 'object', properties: { inputTokens: { type: 'number' }, outputTokens: { type: 'number' }, totalTokens: { type: 'number' }, cacheReadTokens: { type: 'number' }, cacheWriteTokens: { type: 'number' }, reasoningTokens: { type: 'number' } }, required: ['inputTokens', 'outputTokens'], additionalProperties: true } }, required: ['samples', 'improved', 'judged', 'provider', 'model'], additionalProperties: true },
-      },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 214, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":210,"column":9},
     },
     'promptOptimizer/deletePrompt': {
       service: 'promptOptimizerController',
@@ -671,25 +639,25 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptLibraryDeleteRequest',
-            create: _deletePrompt_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, id: { type: 'string' } }, required: ['sessionId', 'id'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session requesting the deletion."},"id":{"type":"string","description":"Library id of the entry to remove."}},"required":["sessionId","id"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptLibraryDeleteRequest',
-            create: _deletePrompt_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, id: { type: 'string' } }, required: ['sessionId', 'id'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session requesting the deletion."},"id":{"type":"string","description":"Library id of the entry to remove."}},"required":["sessionId","id"],"additionalProperties":false},
           },
         },
       ],
       cancellation: { parameter: 'signal' },
       result: {
         mode: 'strict',
-        typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptLibraryDeleteRequest:void',
-        create: _deletePrompt_result,
+        typeSymbol: '@yimiliya/dsh-api-prompt-optimizer#promptOptimizer/deletePrompt:result',
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_result$schema,
         jsonSchemaError: 'typert tool schema: unsupported void value',
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 117, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":283,"column":9},
     },
     'promptOptimizer/distillSkill': {
       service: 'promptOptimizerController',
@@ -703,14 +671,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptDistillRequest',
-            create: _distillSkill_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, draft: { type: 'string' }, optimized: { type: 'string' }, clarifications: { type: 'array', items: { type: 'object', properties: { question: { type: 'string' }, answer: { type: 'string' } }, required: ['question', 'answer'], additionalProperties: true } }, evolveOf: { type: 'string' }, confirm: { type: 'boolean' } }, required: ['sessionId', 'draft', 'optimized'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session that produced the round; owns the evolution log and the distill target fallback."},"draft":{"type":"string","description":"Complete draft text the round optimized."},"optimized":{"type":"string","description":"Complete optimized text the round produced."},"clarifications":{"type":"array","items":{"type":"object","properties":{"question":{"type":"string","description":"The question text exactly as the interview round asked it."},"answer":{"type":"string","description":"The user's answer, verbatim."}},"required":["question","answer"],"additionalProperties":true},"description":"Interview answers the round carried; they condition what the skill must preserve."},"evolveOf":{"type":"string","description":"Kebab-case name of an existing distilled skill this round evolves instead of distilling a fresh one; the confirm overwrites that skill's file."},"confirm":{"type":"boolean","description":"True commits the pending preview for this session and writes the skill file; absent/false returns a preview without writing."}},"required":["sessionId","draft","optimized"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptDistillRequest',
-            create: _distillSkill_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, draft: { type: 'string' }, optimized: { type: 'string' }, clarifications: { type: 'array', items: { type: 'object', properties: { question: { type: 'string' }, answer: { type: 'string' } }, required: ['question', 'answer'], additionalProperties: true } }, evolveOf: { type: 'string' }, confirm: { type: 'boolean' } }, required: ['sessionId', 'draft', 'optimized'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session that produced the round; owns the evolution log and the distill target fallback."},"draft":{"type":"string","description":"Complete draft text the round optimized."},"optimized":{"type":"string","description":"Complete optimized text the round produced."},"clarifications":{"type":"array","items":{"type":"object","properties":{"question":{"type":"string","description":"The question text exactly as the interview round asked it."},"answer":{"type":"string","description":"The user's answer, verbatim."}},"required":["question","answer"],"additionalProperties":false},"description":"Interview answers the round carried; they condition what the skill must preserve."},"evolveOf":{"type":"string","description":"Kebab-case name of an existing distilled skill this round evolves instead of distilling a fresh one; the confirm overwrites that skill's file."},"confirm":{"type":"boolean","description":"True commits the pending preview for this session and writes the skill file; absent/false returns a preview without writing."}},"required":["sessionId","draft","optimized"],"additionalProperties":false},
           },
         },
       ],
@@ -718,11 +686,11 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptDistillResult',
-        create: _distillSkill_result,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_result$schema,
         description: 'the distilled skill\'s identity plus the pending definition on previews.',
-        jsonSchema: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, bytes: { type: 'number' }, targetDir: { type: 'string' }, pendingDefinition: { type: 'string' } }, required: ['name', 'description', 'bytes', 'targetDir'], additionalProperties: true },
+        jsonSchema: {"type":"object","properties":{"name":{"type":"string","description":"Kebab-case skill name parsed from the produced definition."},"description":{"type":"string","description":"One-line routing description parsed from the produced definition."},"bytes":{"type":"number","description":"UTF-8 byte size of the previewed or written definition."},"targetDir":{"type":"string","description":"Directory the confirm phase writes `<name>/SKILL.md` into."},"pendingDefinition":{"type":"string","description":"The previewed SKILL.md awaiting confirmation; present only on preview results."}},"required":["name","description","bytes","targetDir"],"additionalProperties":true},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 82, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":98,"column":9},
     },
     'promptOptimizer/evolveRole': {
       service: 'promptOptimizerController',
@@ -736,14 +704,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptRoleEvolveRequest',
-            create: _evolveRole_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, role: { type: 'string' }, draft: { type: 'string' }, optimized: { type: 'string' }, confirm: { type: 'boolean' } }, required: ['sessionId', 'role', 'draft', 'optimized'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session that produced the round; owns the evolution log and route fallback."},"role":{"type":"string","description":"Role slug whose `<slug>.md` definition styled the round and is rewritten."},"draft":{"type":"string","description":"Complete draft text the round optimized."},"optimized":{"type":"string","description":"Complete optimized text the round produced."},"confirm":{"type":"boolean","description":"True commits the pending preview for this session and role; absent/false returns a preview without writing."}},"required":["sessionId","role","draft","optimized"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptRoleEvolveRequest',
-            create: _evolveRole_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, role: { type: 'string' }, draft: { type: 'string' }, optimized: { type: 'string' }, confirm: { type: 'boolean' } }, required: ['sessionId', 'role', 'draft', 'optimized'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session that produced the round; owns the evolution log and route fallback."},"role":{"type":"string","description":"Role slug whose `<slug>.md` definition styled the round and is rewritten."},"draft":{"type":"string","description":"Complete draft text the round optimized."},"optimized":{"type":"string","description":"Complete optimized text the round produced."},"confirm":{"type":"boolean","description":"True commits the pending preview for this session and role; absent/false returns a preview without writing."}},"required":["sessionId","role","draft","optimized"],"additionalProperties":false},
           },
         },
       ],
@@ -751,11 +719,11 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptRoleEvolveResult',
-        create: _evolveRole_result,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_result$schema,
         description: 'the rewritten role\'s slug, parsed name, and written byte size.',
-        jsonSchema: { type: 'object', properties: { role: { type: 'string' }, name: { type: 'string' }, bytes: { type: 'number' }, pendingDefinition: { type: 'string' } }, required: ['role', 'name', 'bytes'], additionalProperties: true },
+        jsonSchema: {"type":"object","properties":{"role":{"type":"string","description":"Role slug whose definition was rewritten."},"name":{"type":"string","description":"Human-facing role name parsed from the new definition's first heading."},"bytes":{"type":"number","description":"UTF-8 byte size of the previewed or written definition."},"pendingDefinition":{"type":"string","description":"The previewed definition awaiting confirmation; present only on preview results."}},"required":["role","name","bytes"],"additionalProperties":true},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 149, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":336,"column":9},
     },
     'promptOptimizer/interview': {
       service: 'promptOptimizerController',
@@ -769,14 +737,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptInterviewRequest',
-            create: _interview_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, text: { type: 'string' }, language: { type: 'string' }, mode: { type: 'string', enum: ['goal'] } }, required: ['sessionId', 'text'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose draft is being interviewed; owns the request log and route fallback."},"text":{"type":"string","description":"Complete current draft text, exactly as the composer holds it."},"language":{"type":"string","description":"Self-describing name of the language the questions must be written in (for example `中文`); absent keeps the draft's language."},"mode":{"type":"string","const":"goal","description":"`goal` pins the first question to the observable definition of done (acceptance-first interview)."}},"required":["sessionId","text"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptInterviewRequest',
-            create: _interview_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, text: { type: 'string' }, language: { type: 'string' }, mode: { type: 'string', enum: ['goal'] } }, required: ['sessionId', 'text'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose draft is being interviewed; owns the request log and route fallback."},"text":{"type":"string","description":"Complete current draft text, exactly as the composer holds it."},"language":{"type":"string","description":"Self-describing name of the language the questions must be written in (for example `中文`); absent keeps the draft's language."},"mode":{"type":"string","const":"goal","description":"`goal` pins the first question to the observable definition of done (acceptance-first interview)."}},"required":["sessionId","text"],"additionalProperties":false},
           },
         },
       ],
@@ -784,56 +752,59 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptInterviewResult',
-        create: _interview_result,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_result$schema,
         description: 'the clarifying questions for the draft; empty when nothing was worth asking.',
-        jsonSchema: { type: 'object', properties: { questions: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' }, options: { type: 'array', items: { type: 'string' } } }, required: ['text', 'options'], additionalProperties: true } }, provider: { type: 'string' }, model: { type: 'string' }, tier: { type: 'string', enum: ['reasoning', 'local-small', 'standard'] }, usage: { type: 'object', properties: { inputTokens: { type: 'number' }, outputTokens: { type: 'number' }, totalTokens: { type: 'number' }, cacheReadTokens: { type: 'number' }, cacheWriteTokens: { type: 'number' }, reasoningTokens: { type: 'number' } }, required: ['inputTokens', 'outputTokens'], additionalProperties: true } }, required: ['questions', 'provider', 'model'], additionalProperties: true },
+        jsonSchema: {"type":"object","properties":{"questions":{"type":"array","items":{"type":"object","properties":{"text":{"type":"string","description":"Question text in the draft's language, answerable by the user in one click or a short sentence."},"options":{"type":"array","items":{"type":"string"},"description":"Up to four short concrete candidate answers; empty when the question needs free text."}},"required":["text","options"],"additionalProperties":true},"description":"Parsed clarifying questions; empty when the model found nothing worth asking."},"provider":{"type":"string","description":"Exact provider route that produced the questions."},"model":{"type":"string","description":"Exact model id that produced the questions."},"tier":{"type":"string","enum":["reasoning","local-small","standard"],"description":"Capability tier of the route that produced the questions."},"usage":{"type":"object","properties":{"inputTokens":{"type":"number"},"outputTokens":{"type":"number"},"totalTokens":{"type":"number","description":"Exact full-call total including aggregate prompt and output tokens. Adapters preserve a provider total or derive it from authoritative aggregate prompt/output counters; they omit it when unavailable or inconsistent."},"cacheReadTokens":{"type":"number"},"cacheWriteTokens":{"type":"number"},"reasoningTokens":{"type":"number"}},"required":["inputTokens","outputTokens"],"additionalProperties":true,"description":"Usage from the stream's `usage` chunk; absent until one arrives."}},"required":["questions","provider","model"],"additionalProperties":true},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 63, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":116,"column":9},
     },
     'promptOptimizer/listMetrics': {
       service: 'promptOptimizerController',
       description: 'Aggregate the persisted local metrics for the settings card.',
       invocation: { kind: 'direct' },
-      parameters: [],
+      parameters: [
+      ],
       cancellation: { parameter: 'signal' },
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptMetricsSummary',
-        create: _listMetrics_result,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listMetrics_result$schema,
         description: 'decision counts, question totals, and adoption/verify rates.',
-        jsonSchema: { type: 'object', properties: { adopted: { type: 'number' }, rejected: { type: 'number' }, declined: { type: 'number' }, declineOverridden: { type: 'number' }, interviewQuestions: { type: 'number' }, clarifiedRounds: { type: 'number' }, verifyPassed: { type: 'number' }, verifyFailed: { type: 'number' }, candidatesRounds: { type: 'number' }, judgedRounds: { type: 'number' }, distills: { type: 'number' }, evolutions: { type: 'number' }, evalRuns: { type: 'number' }, evalWins: { type: 'number' }, judgeAverage: { type: ['number', 'null'] }, adoptionRate: { type: ['number', 'null'] }, verifyPassRate: { type: ['number', 'null'] }, rows: { type: 'number' } }, required: ['adopted', 'rejected', 'declined', 'declineOverridden', 'interviewQuestions', 'clarifiedRounds', 'verifyPassed', 'verifyFailed', 'candidatesRounds', 'judgedRounds', 'distills', 'evolutions', 'evalRuns', 'evalWins', 'judgeAverage', 'adoptionRate', 'verifyPassRate', 'rows'], additionalProperties: true },
+        jsonSchema: {"type":"object","properties":{"adopted":{"type":"number","description":"Rounds whose result the user applied to the draft."},"rejected":{"type":"number","description":"Rounds whose result the user rejected by rerunning."},"declined":{"type":"number","description":"Rounds the decline precheck talked the user out of."},"declineOverridden":{"type":"number","description":"Declines the user overrode with Optimize anyway."},"interviewQuestions":{"type":"number","description":"Clarifying questions all interview rounds asked."},"clarifiedRounds":{"type":"number","description":"Rewrite rounds that carried interview answers."},"verifyPassed":{"type":"number","description":"Acceptance-check commands that exited 0."},"verifyFailed":{"type":"number","description":"Acceptance-check commands that exited nonzero, timed out, or died."},"candidatesRounds":{"type":"number","description":"Candidate rounds run: each generated N candidates plus one judge pass."},"judgedRounds":{"type":"number","description":"Candidate rounds whose judge produced a recommended score."},"distills":{"type":"number","description":"Completed rounds distilled into a durable agent skill file."},"evolutions":{"type":"number","description":"Linked skills updated by an evolution round."},"evalRuns":{"type":"number","description":"Evidence-pack runs, each rewriting and judging a handful of bundled samples."},"evalWins":{"type":"number","description":"Evidence samples whose optimized rewrite beat the raw draft under the judge."},"judgeAverage":{"oneOf":[{"type":"null","const":null},{"type":"number"}],"description":"Mean total score (0–30) of the recommended candidate across judged rounds; null before any."},"adoptionRate":{"oneOf":[{"type":"null","const":null},{"type":"number"}],"description":"`adopted / (adopted + rejected)` over the aggregated rows; null before either kind exists."},"verifyPassRate":{"oneOf":[{"type":"null","const":null},{"type":"number"}],"description":"`verifyPassed / (verifyPassed + verifyFailed)`; null before either kind exists."},"rows":{"type":"number","description":"Metric rows the aggregate considered, oldest dropped first."}},"required":["adopted","rejected","declined","declineOverridden","interviewQuestions","clarifiedRounds","verifyPassed","verifyFailed","candidatesRounds","judgedRounds","distills","evolutions","evalRuns","evalWins","judgeAverage","adoptionRate","verifyPassRate","rows"],"additionalProperties":true},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 99, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":150,"column":9},
     },
     'promptOptimizer/listPrompts': {
       service: 'promptOptimizerController',
       description: 'List the prompt library\'s most recent entries, newest first.',
       invocation: { kind: 'direct' },
-      parameters: [],
+      parameters: [
+      ],
       cancellation: { parameter: 'signal' },
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-api-prompt-optimizer#promptOptimizer/listPrompts:result',
-        create: _v0,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listPrompts_result$schema,
         description: 'at most the service\'s entry cap of persisted prompts.',
-        jsonSchema: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, text: { type: 'string' }, createdAt: { type: 'string' }, sourceSessionId: { type: 'string' } }, required: ['id', 'title', 'text', 'createdAt', 'sourceSessionId'], additionalProperties: true } },
+        jsonSchema: {"type":"array","items":{"type":"object","properties":{"id":{"type":"string","description":"Stable library id of the entry."},"title":{"type":"string","description":"Human-facing title."},"text":{"type":"string","description":"Stored prompt text."},"createdAt":{"type":"string","description":"ISO timestamp of the save."},"sourceSessionId":{"type":"string","description":"Session that produced the entry, as provenance."}},"required":["id","title","text","createdAt","sourceSessionId"],"additionalProperties":true}},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 96, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":266,"column":9},
     },
     'promptOptimizer/listRoles': {
       service: 'promptOptimizerController',
       description: 'List the configured roles directory\'s selectable role definitions.',
       invocation: { kind: 'direct' },
-      parameters: [],
+      parameters: [
+      ],
       cancellation: { parameter: 'signal' },
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-api-prompt-optimizer#promptOptimizer/listRoles:result',
-        create: _v1,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listRoles_result$schema,
         description: 'every role summary the directory holds, sorted by slug.',
-        jsonSchema: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } }, required: ['id', 'name'], additionalProperties: true } },
+        jsonSchema: {"type":"array","items":{"type":"object","properties":{"id":{"type":"string","description":"Role slug matching a `<slug>.md` definition file in the configured roles directory."},"name":{"type":"string","description":"Human-facing role name parsed from the definition's first heading; the slug when no heading exists."}},"required":["id","name"],"additionalProperties":true}},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 113, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":300,"column":9},
     },
     'promptOptimizer/optimize': {
       service: 'promptOptimizerController',
@@ -847,14 +818,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptOptimizeRequest',
-            create: _optimize_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, text: { type: 'string' }, previousAttempts: { type: 'array', items: { type: 'string' } }, target: { type: 'string', enum: ['draft', 'system'] }, role: { type: 'string' }, language: { type: 'string' }, direction: { type: 'string', enum: ['concise', 'detailed', 'technical', 'structured', 'acceptance'] }, force: { type: 'boolean' }, clarifications: { type: 'array', items: { type: 'object', properties: { question: { type: 'string' }, answer: { type: 'string' } }, required: ['question', 'answer'], additionalProperties: true } }, goalCriteria: { type: 'array', items: { type: 'string' } } }, required: ['sessionId', 'text'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose draft is being optimized; owns the request log and route fallback."},"text":{"type":"string","description":"Complete current draft text, exactly as the composer holds it."},"previousAttempts":{"type":"array","items":{"type":"string"},"description":"Previously rejected optimized texts, oldest first; a later round must differ from every entry."},"target":{"type":"string","enum":["draft","system"],"description":"What the text is: `draft` (default) optimizes a chat message, `system` a standing system prompt with a critique round."},"role":{"type":"string","description":"Role slug whose definition styles the rewrite; absent for a generic rewrite."},"language":{"type":"string","description":"Self-describing name of the language the rewrite must be written in (for example `中文`); absent keeps the draft's language."},"direction":{"type":"string","enum":["concise","detailed","technical","structured","acceptance"],"description":"Direction the next rewrite should push toward; absent applies the plain rules."},"force":{"type":"boolean","description":"True bypasses the decline-to-optimize precheck and forces a rewrite round."},"clarifications":{"type":"array","items":{"type":"object","properties":{"question":{"type":"string","description":"The question text exactly as the interview round asked it."},"answer":{"type":"string","description":"The user's answer, verbatim."}},"required":["question","answer"],"additionalProperties":true},"description":"Interview answers to fold into the rewrite as first-class requirements; absent for a plain round."},"goalCriteria":{"type":"array","items":{"type":"string"},"description":"Acceptance criteria the user defined up front (goal mode); the rewrite must satisfy and restate every one."}},"required":["sessionId","text"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptOptimizeRequest',
-            create: _optimize_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, text: { type: 'string' }, previousAttempts: { type: 'array', items: { type: 'string' } }, target: { type: 'string', enum: ['draft', 'system'] }, role: { type: 'string' }, language: { type: 'string' }, direction: { type: 'string', enum: ['concise', 'detailed', 'technical', 'structured', 'acceptance'] }, force: { type: 'boolean' }, clarifications: { type: 'array', items: { type: 'object', properties: { question: { type: 'string' }, answer: { type: 'string' } }, required: ['question', 'answer'], additionalProperties: true } }, goalCriteria: { type: 'array', items: { type: 'string' } } }, required: ['sessionId', 'text'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose draft is being optimized; owns the request log and route fallback."},"text":{"type":"string","description":"Complete current draft text, exactly as the composer holds it."},"previousAttempts":{"type":"array","items":{"type":"string"},"description":"Previously rejected optimized texts, oldest first; a later round must differ from every entry."},"target":{"type":"string","enum":["draft","system"],"description":"What the text is: `draft` (default) optimizes a chat message, `system` a standing system prompt with a critique round."},"role":{"type":"string","description":"Role slug whose definition styles the rewrite; absent for a generic rewrite."},"language":{"type":"string","description":"Self-describing name of the language the rewrite must be written in (for example `中文`); absent keeps the draft's language."},"direction":{"type":"string","enum":["concise","detailed","technical","structured","acceptance"],"description":"Direction the next rewrite should push toward; absent applies the plain rules."},"force":{"type":"boolean","description":"True bypasses the decline-to-optimize precheck and forces a rewrite round."},"clarifications":{"type":"array","items":{"type":"object","properties":{"question":{"type":"string","description":"The question text exactly as the interview round asked it."},"answer":{"type":"string","description":"The user's answer, verbatim."}},"required":["question","answer"],"additionalProperties":false},"description":"Interview answers to fold into the rewrite as first-class requirements; absent for a plain round."},"goalCriteria":{"type":"array","items":{"type":"string"},"description":"Acceptance criteria the user defined up front (goal mode); the rewrite must satisfy and restate every one."}},"required":["sessionId","text"],"additionalProperties":false},
           },
         },
       ],
@@ -862,11 +833,11 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptOptimizeResult',
-        create: _optimize_result,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_result$schema,
         description: 'the parsed optimization result for preview.',
-        jsonSchema: { type: 'object', properties: { optimizedText: { type: 'string' }, changes: { type: 'array', items: { type: 'string' } }, acceptance: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' }, kind: { type: 'string', enum: ['mechanical', 'llm'] }, commandTemplate: { type: 'string' } }, required: ['text', 'kind'], additionalProperties: true } }, critique: { type: 'array', items: { type: 'string' } }, provider: { type: 'string' }, model: { type: 'string' }, role: { type: 'string' }, direction: { type: 'string', enum: ['concise', 'detailed', 'technical', 'structured', 'acceptance'] }, skills: { type: 'array', items: { type: 'string' } }, tier: { type: 'string', enum: ['reasoning', 'local-small', 'standard'] }, skipped: { type: 'boolean' }, skipReason: { type: 'string', enum: ['reasoning-short-clear'] }, suggestDistill: { type: 'boolean' }, suggestEvolve: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: true }, systemPromptStale: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'], additionalProperties: true }, usage: { type: 'object', properties: { inputTokens: { type: 'number' }, outputTokens: { type: 'number' }, totalTokens: { type: 'number' }, cacheReadTokens: { type: 'number' }, cacheWriteTokens: { type: 'number' }, reasoningTokens: { type: 'number' } }, required: ['inputTokens', 'outputTokens'], additionalProperties: true } }, required: ['optimizedText', 'changes', 'acceptance', 'provider', 'model'], additionalProperties: true },
+        jsonSchema: {"type":"object","properties":{"optimizedText":{"type":"string","description":"Rewritten prompt text; never empty for a completed round."},"changes":{"type":"array","items":{"type":"string"},"description":"Short per-change accounts in the draft's language; empty when the model listed none."},"acceptance":{"type":"array","items":{"type":"object","properties":{"text":{"type":"string","description":"Criterion statement in the draft's language."},"kind":{"type":"string","enum":["mechanical","llm"],"description":"`mechanical` when a runnable check command verifies it; `llm` when only judgment can."},"commandTemplate":{"type":"string","description":"Runnable check command for a `mechanical` criterion; absent for `llm`."}},"required":["text","kind"],"additionalProperties":true},"description":"Draft acceptance criteria for the rewritten prompt; empty when the model listed none."},"critique":{"type":"array","items":{"type":"string"},"description":"Critique-round revisions from `system` targets; absent for `draft` targets."},"provider":{"type":"string","description":"Exact provider route that produced the result."},"model":{"type":"string","description":"Exact model id that produced the result."},"role":{"type":"string","description":"Role slug that styled the round; absent when no role was requested."},"direction":{"type":"string","enum":["concise","detailed","technical","structured","acceptance"],"description":"Direction the round applied; absent when the plain rules governed it."},"skills":{"type":"array","items":{"type":"string"},"description":"Names of the installed-skill hints that conditioned the round; absent when none matched."},"tier":{"type":"string","enum":["reasoning","local-small","standard"],"description":"Capability tier of the route that produced (or would produce) the result."},"skipped":{"type":"boolean","description":"True when the precheck declined to rewrite; `optimizedText` then equals the draft verbatim."},"skipReason":{"type":"string","const":"reasoning-short-clear","description":"Stable reason the precheck declined; present exactly when `skipped` is true."},"suggestDistill":{"type":"boolean","description":"True when this is at least the third optimization of the same normalized draft — the panel then offers distilling it into a skill."},"suggestEvolve":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"],"additionalProperties":true,"description":"Present when this repeat draft already has a linked distilled skill: the panel then offers updating that skill instead of distilling a fresh one."},"systemPromptStale":{"type":"object","properties":{"from":{"type":"string"},"to":{"type":"string"}},"required":["from","to"],"additionalProperties":true,"description":"Present when this Session's standing system prompt was optimized for a different model than the current route."},"usage":{"type":"object","properties":{"inputTokens":{"type":"number"},"outputTokens":{"type":"number"},"totalTokens":{"type":"number","description":"Exact full-call total including aggregate prompt and output tokens. Adapters preserve a provider total or derive it from authoritative aggregate prompt/output counters; they omit it when unavailable or inconsistent."},"cacheReadTokens":{"type":"number"},"cacheWriteTokens":{"type":"number"},"reasoningTokens":{"type":"number"}},"required":["inputTokens","outputTokens"],"additionalProperties":true,"description":"Usage from the stream's `usage` chunk; absent until one arrives."}},"required":["optimizedText","changes","acceptance","provider","model"],"additionalProperties":true},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 43, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":60,"column":9},
     },
     'promptOptimizer/optimizeCandidates': {
       service: 'promptOptimizerController',
@@ -880,14 +851,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptCandidatesRequest',
-            create: _optimizeCandidates_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, text: { type: 'string' }, count: { type: 'number' }, role: { type: 'string' }, language: { type: 'string' }, direction: { type: 'string', enum: ['concise', 'detailed', 'technical', 'structured', 'acceptance'] }, force: { type: 'boolean' }, clarifications: { type: 'array', items: { type: 'object', properties: { question: { type: 'string' }, answer: { type: 'string' } }, required: ['question', 'answer'], additionalProperties: true } }, goalCriteria: { type: 'array', items: { type: 'string' } } }, required: ['sessionId', 'text'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose draft is being optimized; owns the request log and route fallback."},"text":{"type":"string","description":"Complete current draft text, exactly as the composer holds it."},"count":{"type":"number","description":"How many candidates to generate; default 3, allowed 2–4."},"role":{"type":"string","description":"Role slug whose definition styles every candidate; absent for a generic rewrite."},"language":{"type":"string","description":"Self-describing name of the language every candidate must be written in (for example `中文`); absent keeps the draft's language."},"direction":{"type":"string","enum":["concise","detailed","technical","structured","acceptance"],"description":"Direction every candidate pushes toward; absent applies the plain rules."},"force":{"type":"boolean","description":"True bypasses the decline-to-optimize precheck and forces the rounds."},"clarifications":{"type":"array","items":{"type":"object","properties":{"question":{"type":"string","description":"The question text exactly as the interview round asked it."},"answer":{"type":"string","description":"The user's answer, verbatim."}},"required":["question","answer"],"additionalProperties":true},"description":"Interview answers folded into every candidate as first-class requirements."},"goalCriteria":{"type":"array","items":{"type":"string"},"description":"Acceptance criteria the user defined up front (goal mode); every candidate must satisfy and restate them."}},"required":["sessionId","text"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptCandidatesRequest',
-            create: _optimizeCandidates_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, text: { type: 'string' }, count: { type: 'number' }, role: { type: 'string' }, language: { type: 'string' }, direction: { type: 'string', enum: ['concise', 'detailed', 'technical', 'structured', 'acceptance'] }, force: { type: 'boolean' }, clarifications: { type: 'array', items: { type: 'object', properties: { question: { type: 'string' }, answer: { type: 'string' } }, required: ['question', 'answer'], additionalProperties: true } }, goalCriteria: { type: 'array', items: { type: 'string' } } }, required: ['sessionId', 'text'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose draft is being optimized; owns the request log and route fallback."},"text":{"type":"string","description":"Complete current draft text, exactly as the composer holds it."},"count":{"type":"number","description":"How many candidates to generate; default 3, allowed 2–4."},"role":{"type":"string","description":"Role slug whose definition styles every candidate; absent for a generic rewrite."},"language":{"type":"string","description":"Self-describing name of the language every candidate must be written in (for example `中文`); absent keeps the draft's language."},"direction":{"type":"string","enum":["concise","detailed","technical","structured","acceptance"],"description":"Direction every candidate pushes toward; absent applies the plain rules."},"force":{"type":"boolean","description":"True bypasses the decline-to-optimize precheck and forces the rounds."},"clarifications":{"type":"array","items":{"type":"object","properties":{"question":{"type":"string","description":"The question text exactly as the interview round asked it."},"answer":{"type":"string","description":"The user's answer, verbatim."}},"required":["question","answer"],"additionalProperties":false},"description":"Interview answers folded into every candidate as first-class requirements."},"goalCriteria":{"type":"array","items":{"type":"string"},"description":"Acceptance criteria the user defined up front (goal mode); every candidate must satisfy and restate them."}},"required":["sessionId","text"],"additionalProperties":false},
           },
         },
       ],
@@ -895,11 +866,11 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptCandidatesResult',
-        create: _optimizeCandidates_result,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_result$schema,
         description: 'the scored candidates with the recommended index.',
-        jsonSchema: { type: 'object', properties: { candidates: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, optimizedText: { type: 'string' }, changes: { type: 'array', items: { type: 'string' } }, acceptance: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' }, kind: { type: 'string', enum: ['mechanical', 'llm'] }, commandTemplate: { type: 'string' } }, required: ['text', 'kind'], additionalProperties: true } }, scores: { type: 'object', properties: { faithfulness: { type: 'number' }, completeness: { type: 'number' }, clarity: { type: 'number' } }, required: ['faithfulness', 'completeness', 'clarity'], additionalProperties: true }, total: { type: 'number' }, pareto: { type: 'boolean' }, recommended: { type: 'boolean' } }, required: ['label', 'optimizedText', 'changes', 'acceptance', 'pareto', 'recommended'], additionalProperties: true } }, recommended: { type: 'number' }, judgeFailed: { type: 'boolean' }, judgeError: { type: 'string' }, provider: { type: 'string' }, model: { type: 'string' }, skills: { type: 'array', items: { type: 'string' } }, tier: { type: 'string', enum: ['reasoning', 'local-small', 'standard'] }, skipped: { type: 'boolean' }, skipReason: { type: 'string', enum: ['reasoning-short-clear'] }, suggestDistill: { type: 'boolean' }, suggestEvolve: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: true }, systemPromptStale: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'], additionalProperties: true }, usage: { type: 'object', properties: { inputTokens: { type: 'number' }, outputTokens: { type: 'number' }, totalTokens: { type: 'number' }, cacheReadTokens: { type: 'number' }, cacheWriteTokens: { type: 'number' }, reasoningTokens: { type: 'number' } }, required: ['inputTokens', 'outputTokens'], additionalProperties: true } }, required: ['candidates', 'recommended', 'provider', 'model'], additionalProperties: true },
+        jsonSchema: {"type":"object","properties":{"candidates":{"type":"array","items":{"type":"object","properties":{"label":{"type":"string","description":"Stable candidate label: `A`, `B`, `C`, `D`."},"optimizedText":{"type":"string","description":"Rewritten prompt text; never empty for a completed candidate."},"changes":{"type":"array","items":{"type":"string"},"description":"Short per-change accounts in the draft's language; empty when the model listed none."},"acceptance":{"type":"array","items":{"type":"object","properties":{"text":{"type":"string","description":"Criterion statement in the draft's language."},"kind":{"type":"string","enum":["mechanical","llm"],"description":"`mechanical` when a runnable check command verifies it; `llm` when only judgment can."},"commandTemplate":{"type":"string","description":"Runnable check command for a `mechanical` criterion; absent for `llm`."}},"required":["text","kind"],"additionalProperties":true},"description":"Draft acceptance criteria; empty when the model listed none."},"scores":{"type":"object","properties":{"faithfulness":{"type":"number","description":"How faithfully the candidate preserves the draft's stated facts and intent, adding nothing."},"completeness":{"type":"number","description":"How completely it pins the constraints, inputs, and success criteria the draft implies."},"clarity":{"type":"number","description":"How clear and immediately executable it is for the receiving agent."}},"required":["faithfulness","completeness","clarity"],"additionalProperties":true,"description":"Judge scores; absent when the judge round scored no candidate."},"total":{"type":"number","description":"Sum of the three judge scores; present exactly when `scores` is."},"pareto":{"type":"boolean","description":"True when no scored sibling dominates this candidate on every dimension."},"recommended":{"type":"boolean","description":"True for the single candidate the round recommends."}},"required":["label","optimizedText","changes","acceptance","pareto","recommended"],"additionalProperties":true},"description":"Generated candidates in generation order; empty exactly when `skipped` is true."},"recommended":{"type":"number","description":"Index into `candidates` of the recommended pick."},"judgeFailed":{"type":"boolean","description":"True when the judge round failed or produced no readable scores; candidates then carry none."},"judgeError":{"type":"string","description":"Failure message of a degraded judge round; present exactly when `judgeFailed` is true."},"provider":{"type":"string","description":"Exact provider route that produced the candidates."},"model":{"type":"string","description":"Exact model id that produced the candidates."},"skills":{"type":"array","items":{"type":"string"},"description":"Names of the installed-skill hints that conditioned the rounds; absent when none matched."},"tier":{"type":"string","enum":["reasoning","local-small","standard"],"description":"Capability tier of the route that produced the candidates."},"skipped":{"type":"boolean","description":"True when the precheck declined the rounds; `candidates` is then empty."},"skipReason":{"type":"string","const":"reasoning-short-clear","description":"Stable reason the precheck declined; present exactly when `skipped` is true."},"suggestDistill":{"type":"boolean","description":"True when this is at least the third optimization of the same normalized draft — the panel then offers distilling it into a skill."},"suggestEvolve":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"],"additionalProperties":true,"description":"Present when this repeat draft already has a linked distilled skill: the panel then offers updating that skill instead of distilling a fresh one."},"systemPromptStale":{"type":"object","properties":{"from":{"type":"string"},"to":{"type":"string"}},"required":["from","to"],"additionalProperties":true,"description":"Present when this Session's standing system prompt was optimized for a different model than the current route."},"usage":{"type":"object","properties":{"inputTokens":{"type":"number"},"outputTokens":{"type":"number"},"totalTokens":{"type":"number","description":"Exact full-call total including aggregate prompt and output tokens. Adapters preserve a provider total or derive it from authoritative aggregate prompt/output counters; they omit it when unavailable or inconsistent."},"cacheReadTokens":{"type":"number"},"cacheWriteTokens":{"type":"number"},"reasoningTokens":{"type":"number"}},"required":["inputTokens","outputTokens"],"additionalProperties":true,"description":"Usage summed over every round the call dispatched; absent until one arrives."}},"required":["candidates","recommended","provider","model"],"additionalProperties":true},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 62, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":79,"column":9},
     },
     'promptOptimizer/recommendRoles': {
       service: 'promptOptimizerController',
@@ -913,14 +884,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptRoleRecommendRequest',
-            create: _recommendRoles_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, text: { type: 'string' } }, required: ['sessionId'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose pending inbox joins the recommendation context."},"text":{"type":"string","description":"Draft text to recommend for; absent when only the inbox context applies."}},"required":["sessionId"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptRoleRecommendRequest',
-            create: _recommendRoles_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, text: { type: 'string' } }, required: ['sessionId'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose pending inbox joins the recommendation context."},"text":{"type":"string","description":"Draft text to recommend for; absent when only the inbox context applies."}},"required":["sessionId"],"additionalProperties":false},
           },
         },
       ],
@@ -928,11 +899,11 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-api-prompt-optimizer#promptOptimizer/recommendRoles:result',
-        create: _recommendRoles_result,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_result$schema,
         description: 'at most three ranked role recommendations.',
-        jsonSchema: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, score: { type: 'number' }, matched: { type: 'array', items: { type: 'string' } } }, required: ['id', 'name', 'score', 'matched'], additionalProperties: true } },
+        jsonSchema: {"type":"array","items":{"type":"object","properties":{"id":{"type":"string","description":"Recommended role slug."},"name":{"type":"string","description":"Human-facing role name."},"score":{"type":"number","description":"Deterministic keyword-overlap score against the request context."},"matched":{"type":"array","items":{"type":"string"},"description":"Context tokens that matched this role, most valuable first."}},"required":["id","name","score","matched"],"additionalProperties":true}},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 131, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":318,"column":9},
     },
     'promptOptimizer/reportMetric': {
       service: 'promptOptimizerController',
@@ -946,25 +917,58 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptMetricReportRequest',
-            create: _reportMetric_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, kind: { type: 'string', enum: ['adopted', 'rejected', 'decline-overridden'] }, provider: { type: 'string' }, model: { type: 'string' }, tier: { type: 'string', enum: ['reasoning', 'local-small', 'standard'] }, precedent: { type: 'object', properties: { draft: { type: 'string' }, optimizedText: { type: 'string' }, judgeTotal: { type: 'number' } }, required: ['draft', 'optimizedText'], additionalProperties: true } }, required: ['sessionId', 'kind', 'provider', 'model'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session reporting the decision; recorded as provenance."},"kind":{"type":"string","enum":["declined","interviewed","clarified","verify-passed","verify-failed","candidates-generated","judge-score","distilled","evolved","eval-run","eval-win","adopted","rejected","decline-overridden"],"description":"One of `adopted`, `rejected`, `decline-overridden` — the only client-reportable kinds."},"provider":{"type":"string","description":"Exact provider route of the round the decision is about."},"model":{"type":"string","description":"Exact model id of the round the decision is about."},"tier":{"type":"string","enum":["reasoning","local-small","standard"],"description":"Capability tier of that route; absent stores `standard`."},"precedent":{"type":"object","properties":{"draft":{"type":"string","description":"Complete draft text the adopted round optimized; the host derives the domain from it."},"optimizedText":{"type":"string","description":"Complete adopted optimized text to persist as the precedent."},"judgeTotal":{"type":"number","description":"Judge total (0–30) of the adopted candidate when the round was a judged candidates round."}},"required":["draft","optimizedText"],"additionalProperties":true,"description":"Materials of the adopted result, persisted as a same-domain precedent for later rounds; present only on adopted reports, and only while precedents are enabled."}},"required":["sessionId","kind","provider","model"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptMetricReportRequest',
-            create: _reportMetric_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, kind: { type: 'string', enum: ['adopted', 'rejected', 'decline-overridden'] }, provider: { type: 'string' }, model: { type: 'string' }, tier: { type: 'string', enum: ['reasoning', 'local-small', 'standard'] }, precedent: { type: 'object', properties: { draft: { type: 'string' }, optimizedText: { type: 'string' }, judgeTotal: { type: 'number' } }, required: ['draft', 'optimizedText'], additionalProperties: false } }, required: ['sessionId', 'kind', 'provider', 'model'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session reporting the decision; recorded as provenance."},"kind":{"type":"string","enum":["declined","interviewed","clarified","verify-passed","verify-failed","candidates-generated","judge-score","distilled","evolved","eval-run","eval-win","adopted","rejected","decline-overridden"],"description":"One of `adopted`, `rejected`, `decline-overridden` — the only client-reportable kinds."},"provider":{"type":"string","description":"Exact provider route of the round the decision is about."},"model":{"type":"string","description":"Exact model id of the round the decision is about."},"tier":{"type":"string","enum":["reasoning","local-small","standard"],"description":"Capability tier of that route; absent stores `standard`."},"precedent":{"type":"object","properties":{"draft":{"type":"string","description":"Complete draft text the adopted round optimized; the host derives the domain from it."},"optimizedText":{"type":"string","description":"Complete adopted optimized text to persist as the precedent."},"judgeTotal":{"type":"number","description":"Judge total (0–30) of the adopted candidate when the round was a judged candidates round."}},"required":["draft","optimizedText"],"additionalProperties":false,"description":"Materials of the adopted result, persisted as a same-domain precedent for later rounds; present only on adopted reports, and only while precedents are enabled."}},"required":["sessionId","kind","provider","model"],"additionalProperties":false},
           },
         },
       ],
       cancellation: { parameter: 'signal' },
       result: {
         mode: 'strict',
-        typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptMetricReportRequest:void',
-        create: _reportMetric_result,
+        typeSymbol: '@yimiliya/dsh-api-prompt-optimizer#promptOptimizer/reportMetric:result',
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_result$schema,
         jsonSchemaError: 'typert tool schema: unsupported void value',
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 82, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":133,"column":9},
+    },
+    'promptOptimizer/runEvalPack': {
+      service: 'promptOptimizerController',
+      description: 'Run the bundled evidence pack through the capability service: every sample gets one rewrite round plus one judge round scoring the raw draft against the rewrite, so the settings card shows whether optimization measurably helps the current route.',
+      invocation: { kind: 'direct' },
+      parameters: [
+        {
+          name: 'request',
+          description: 'session and optional sample count.',
+          source: 'json',
+          codec: {
+            mode: 'strict',
+            typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptEvalRunRequest',
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose route the run dispatches on; owns the request log."},"count":{"type":"number","description":"How many samples to run; default 3, allowed 1–6."}},"required":["sessionId"],"additionalProperties":true},
+          },
+          strictCodec: {
+            mode: 'strict',
+            typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptEvalRunRequest',
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose route the run dispatches on; owns the request log."},"count":{"type":"number","description":"How many samples to run; default 3, allowed 1–6."}},"required":["sessionId"],"additionalProperties":false},
+          },
+        },
+      ],
+      cancellation: { parameter: 'signal' },
+      result: {
+        mode: 'strict',
+        typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptEvalRunResult',
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_result$schema,
+        description: 'per-sample outcomes with the improved and judged totals.',
+        jsonSchema: {"type":"object","properties":{"samples":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","description":"Stable sample id the outcome belongs to."},"domain":{"type":"string","description":"Sample's domain bucket."},"rawTotal":{"type":"number","description":"Judge total (0–30) of the raw draft as a prompt; absent when the judge failed."},"optimizedTotal":{"type":"number","description":"Judge total of the optimized rewrite; absent when the judge failed."},"improved":{"type":"boolean","description":"True when the optimized total beat the raw total; false on ties, losses, and failed judges."}},"required":["id","domain","improved"],"additionalProperties":true},"description":"Per-sample outcomes in pack order."},"improved":{"type":"number","description":"Samples whose optimized total beat the raw total."},"judged":{"type":"number","description":"Samples the judge scored on both sides."},"provider":{"type":"string","description":"Exact provider route the run dispatched on."},"model":{"type":"string","description":"Exact model id the run dispatched on."},"tier":{"type":"string","enum":["reasoning","local-small","standard"],"description":"Capability tier of the route."},"usage":{"type":"object","properties":{"inputTokens":{"type":"number"},"outputTokens":{"type":"number"},"totalTokens":{"type":"number","description":"Exact full-call total including aggregate prompt and output tokens. Adapters preserve a provider total or derive it from authoritative aggregate prompt/output counters; they omit it when unavailable or inconsistent."},"cacheReadTokens":{"type":"number"},"cacheWriteTokens":{"type":"number"},"reasoningTokens":{"type":"number"}},"required":["inputTokens","outputTokens"],"additionalProperties":true,"description":"Usage summed over every round the run dispatched; absent until one arrives."}},"required":["samples","improved","judged","provider","model"],"additionalProperties":true},
+      },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":231,"column":9},
     },
     'promptOptimizer/savePrompt': {
       service: 'promptOptimizerController',
@@ -978,14 +982,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptLibrarySaveRequest',
-            create: _savePrompt_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, title: { type: 'string' }, text: { type: 'string' } }, required: ['sessionId', 'title', 'text'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session that produced the entry; recorded as provenance."},"title":{"type":"string","description":"Human-facing library title; non-empty."},"text":{"type":"string","description":"Complete optimized text to store; non-empty."}},"required":["sessionId","title","text"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptLibrarySaveRequest',
-            create: _savePrompt_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, title: { type: 'string' }, text: { type: 'string' } }, required: ['sessionId', 'title', 'text'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session that produced the entry; recorded as provenance."},"title":{"type":"string","description":"Human-facing library title; non-empty."},"text":{"type":"string","description":"Complete optimized text to store; non-empty."}},"required":["sessionId","title","text"],"additionalProperties":false},
           },
         },
       ],
@@ -993,11 +997,11 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptLibraryEntry',
-        create: _savePrompt_result,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_result$schema,
         description: 'the persisted library entry.',
-        jsonSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, text: { type: 'string' }, createdAt: { type: 'string' }, sourceSessionId: { type: 'string' } }, required: ['id', 'title', 'text', 'createdAt', 'sourceSessionId'], additionalProperties: true },
+        jsonSchema: {"type":"object","properties":{"id":{"type":"string","description":"Stable library id of the entry."},"title":{"type":"string","description":"Human-facing title."},"text":{"type":"string","description":"Stored prompt text."},"createdAt":{"type":"string","description":"ISO timestamp of the save."},"sourceSessionId":{"type":"string","description":"Session that produced the entry, as provenance."}},"required":["id","title","text","createdAt","sourceSessionId"],"additionalProperties":true},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 79, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":249,"column":9},
     },
     'promptOptimizer/suggest': {
       service: 'promptOptimizerController',
@@ -1011,14 +1015,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptSuggestRequest',
-            create: _suggest_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, language: { type: 'string' }, regenerate: { type: 'boolean' } }, required: ['sessionId'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose idle conversation or stalled work the suggestion continues; owns the request log and route fallback."},"language":{"type":"string","description":"Self-describing name of the language the suggestion must be written in (for example `中文`); absent writes the template in English."},"regenerate":{"type":"boolean","description":"True asks for an alternative to the suggestion already offered for this session; only a model round can write one."}},"required":["sessionId"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptSuggestRequest',
-            create: _suggest_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, language: { type: 'string' }, regenerate: { type: 'boolean' } }, required: ['sessionId'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose idle conversation or stalled work the suggestion continues; owns the request log and route fallback."},"language":{"type":"string","description":"Self-describing name of the language the suggestion must be written in (for example `中文`); absent writes the template in English."},"regenerate":{"type":"boolean","description":"True asks for an alternative to the suggestion already offered for this session; only a model round can write one."}},"required":["sessionId"],"additionalProperties":false},
           },
         },
       ],
@@ -1026,11 +1030,11 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptSuggestResult',
-        create: _suggest_result,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_suggest_result$schema,
         description: 'the suggestion with its source, or the reason the session deserves silence.',
-        jsonSchema: { type: 'object', properties: { text: { type: 'string' }, basis: { type: 'string', enum: ['todos', 'goal'] }, source: { type: 'string', enum: ['template', 'llm'] }, skipped: { type: 'boolean' }, skipReason: { type: 'string', enum: ['disabled', 'session-unavailable', 'inbox-pending', 'plan-mode', 'goal-armed', 'nothing-unfinished', 'repeated', 'model-declined'] }, provider: { type: 'string' }, model: { type: 'string' }, tier: { type: 'string', enum: ['reasoning', 'local-small', 'standard'] } }, required: ['text'], additionalProperties: true },
+        jsonSchema: {"type":"object","properties":{"text":{"type":"string","description":"Suggested next prompt; empty exactly when `skipped` is true."},"basis":{"type":"string","enum":["goal","todos","conversation"],"description":"Session state the suggestion continues; absent exactly when `skipped` is true."},"source":{"type":"string","enum":["llm","template"],"description":"How the text was produced; absent exactly when `skipped` is true."},"skipped":{"type":"boolean","description":"True when no suggestion was offered."},"skipReason":{"type":"string","enum":["disabled","session-unavailable","inbox-pending","plan-mode","goal-armed","nothing-unfinished","repeated","model-declined"],"description":"Stable reason no suggestion was offered; present exactly when `skipped` is true."},"provider":{"type":"string","description":"Exact provider route of the model that wrote the text; absent for template results and skips."},"model":{"type":"string","description":"Exact model id that wrote the text; absent for template results and skips."},"tier":{"type":"string","enum":["reasoning","local-small","standard"],"description":"Capability tier of that route; absent for template results and skips."}},"required":["text"],"additionalProperties":true},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 354, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":354,"column":9},
     },
     'promptOptimizer/verify': {
       service: 'promptOptimizerController',
@@ -1044,14 +1048,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
           codec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptVerifyRequest',
-            create: _verify_parameter_0,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, criterion: { type: 'string' }, command: { type: 'string' } }, required: ['sessionId', 'criterion', 'command'], additionalProperties: true },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose workspace the command runs in; owns the verify log."},"criterion":{"type":"string","description":"Criterion statement the command verifies, for the log record."},"command":{"type":"string","description":"Fully substituted check command to execute."}},"required":["sessionId","criterion","command"],"additionalProperties":true},
           },
           strictCodec: {
             mode: 'strict',
             typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptVerifyRequest',
-            create: _verify_parameter_0_strict,
-            jsonSchema: { type: 'object', properties: { sessionId: { type: 'string' }, criterion: { type: 'string' }, command: { type: 'string' } }, required: ['sessionId', 'criterion', 'command'], additionalProperties: false },
+            create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"sessionId":{"type":"string","description":"Session whose workspace the command runs in; owns the verify log."},"criterion":{"type":"string","description":"Criterion statement the command verifies, for the log record."},"command":{"type":"string","description":"Fully substituted check command to execute."}},"required":["sessionId","criterion","command"],"additionalProperties":false},
           },
         },
       ],
@@ -1059,11 +1063,11 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@yimiliya/dsh-prompt-optimizer/types#PromptVerifyResult',
-        create: _verify_result,
+        create: _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_result$schema,
         description: 'the command\'s exit status and truncated output.',
-        jsonSchema: { type: 'object', properties: { passed: { type: 'boolean' }, exitCode: { oneOf: [{ type: 'null', const: null }, { type: 'number' }] }, timedOut: { type: 'boolean' }, output: { type: 'string' }, durationMs: { type: 'number' } }, required: ['passed', 'exitCode', 'timedOut', 'output', 'durationMs'], additionalProperties: true },
+        jsonSchema: {"type":"object","properties":{"passed":{"type":"boolean","description":"True exactly when the command exited 0."},"exitCode":{"oneOf":[{"type":"null","const":null},{"type":"number"}],"description":"Exit code the command reported; null when it died to a signal or timed out."},"timedOut":{"type":"boolean","description":"True when the verify deadline, not the command, ended the run."},"output":{"type":"string","description":"Combined stdout and stderr, truncated to the service's output cap."},"durationMs":{"type":"number","description":"Wall time from dispatch to completion."}},"required":["passed","exitCode","timedOut","output","durationMs"],"additionalProperties":true},
       },
-      sourceLocation: { file: 'packages/api-prompt-optimizer/src/index.ts', line: 61, column: 9 },
+      sourceLocation: {"file":"packages/api-prompt-optimizer/src/index.ts","line":168,"column":9},
     },
   },
 }, z)

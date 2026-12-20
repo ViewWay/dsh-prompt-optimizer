@@ -780,7 +780,7 @@ it('opens the checkup panel, runs the deterministic scan, and closes cleanly', a
 })
 
 /** What the stub host answers for a session that stopped with open work. */
-const SUGGESTION = { text: '继续推进当前任务，待办清单里还有 2 项未完成：', basis: 'todos', source: 'template' } as const
+const SUGGESTION = { text: '继续推进当前任务，待办清单里还有 2 项未完成：', basis: 'conversation', source: 'template' } as const
 
 /** A second session, to prove a placeholder entry answers for its own session only. */
 const OTHER = 'session-2' as SessionId
@@ -938,7 +938,7 @@ it('suggests the next step: withdraws its placeholder entry and stops asking onc
 })
 
 /** A model-written suggestion, as the host reports it after an llm round. */
-const WRITTEN = { text: '先把登录接口的验证码校验补完，再跑一遍登录相关的测试。', basis: 'todos', source: 'llm' } as const
+const WRITTEN = { text: '先把登录接口的验证码校验补完，再跑一遍登录相关的测试。', basis: 'conversation', source: 'llm' } as const
 
 it('suggests the next step: swaps a model-written suggestion for another while it still waits', async () => {
   const answers = [WRITTEN, { ...WRITTEN, text: '换个方向：先补集成测试，再回头写校验。' }]

@@ -16,9 +16,9 @@ import {
 } from '../src/client/suggestion.ts'
 
 const SESSION = 'session-1' as SessionId
-const OFFERED: PromptSuggestResult = { text: '继续推进当前任务', basis: 'todos', source: 'template' }
+const OFFERED: PromptSuggestResult = { text: '继续推进当前任务', basis: 'conversation', source: 'template' }
 const SILENT: PromptSuggestResult = { text: '', skipped: true, skipReason: 'nothing-unfinished' }
-const WAITING: SuggestionState = { text: OFFERED.text, basis: 'todos', source: 'template' }
+const WAITING: SuggestionState = { text: OFFERED.text, basis: 'conversation', source: 'template' }
 
 afterEach(() => {
   cleanup()
@@ -104,7 +104,7 @@ describe('createSuggestionTrigger', () => {
 
     expect(h.request).toHaveBeenCalledExactlyOnceWith(SESSION, expect.any(AbortSignal))
     expect(h.state.vacancies).toEqual([h.first])
-    expect(h.state.offered.get(SESSION)).toEqual({ text: OFFERED.text, basis: 'todos', source: 'template' })
+    expect(h.state.offered.get(SESSION)).toEqual({ text: OFFERED.text, basis: 'conversation', source: 'template' })
     h.dispose()
   })
 

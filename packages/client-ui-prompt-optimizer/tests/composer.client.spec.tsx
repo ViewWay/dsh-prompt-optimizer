@@ -32,7 +32,7 @@ import { SuggestionPlaceholder } from '../src/client/SuggestionPlaceholder.tsx'
 const SESSION = 'session-1' as SessionId
 const SCTX = {} as Context
 const REMOTE: TypertRemoteContribution = { package: '@yimiliya/dsh-api-prompt-optimizer', descriptors: [] }
-const SUGGESTION = { text: '继续推进当前任务，待办清单里还有 2 项未完成：', basis: 'todos', source: 'template' } as const
+const SUGGESTION = { text: '继续推进当前任务，待办清单里还有 2 项未完成：', basis: 'conversation', source: 'template' } as const
 
 // jsdom leaves out what the composer measures: resize notifications, font-loading events, and Range geometry.
 class ResizeObserverStub implements ResizeObserver {

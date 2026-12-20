@@ -35,7 +35,8 @@ function offerOf(input: SuggestStateInput): Extract<ReturnType<typeof decideSugg
   return decision
 }
 
-const IDLE: SuggestStateInput = { todos: undefined, goal: undefined, inboxPending: false, planActive: false }
+const IDLE: SuggestStateInput = { todos: undefined, goal: undefined, inboxPending: false, planActive: false, exchange: [] }
+const EXCHANGE = [{ role: 'user', text: '请检查登录功能' }, { role: 'agent', text: '登录功能已经完成并通过测试。' }] as const
 const OPEN: readonly SuggestTodo[] = [todo('实现登录接口', 'in_progress'), todo('补充集成测试'), todo('搭建项目脚手架', 'completed')]
 const OPEN_TEXT: readonly SuggestTodo[] = [todo('实现登录接口', 'in_progress'), todo('补充集成测试')]
 
@@ -44,10 +45,36 @@ describe('decideSuggestion', () => {
     expect(decideSuggestion({ ...IDLE, todos: OPEN })).toEqual({ kind: 'offer', basis: 'todos', unfinished: OPEN_TEXT, goal: undefined })
   })
 
-  it('stays silent when the list is absent, empty, or entirely complete', () => {
-    for (const todos of [undefined, null, [], [todo('已完成', 'completed')]]) {
-      expect(decideSuggestion({ ...IDLE, todos })).toEqual({ kind: 'silence', reason: 'nothing-unfinished' })
+  it('offers an ordinary next step only after user and agent text exchange', () => {
+    for (const todos of [undefined, null, []]) {
+      expect(decideSuggestion({ ...IDLE, todos, exchange: EXCHANGE })).toEqual({
+        kind: 'offer', basis: 'conversation', unfinished: [], goal: undefined,
+      })
     }
+    for (const exchange of [
+      [],
+      [{ role: 'user', text: '请检查登录功能' }],
+      [{ role: 'agent', text: '登录功能已经完成。' }],
+      [{ role: 'user', text: '   ' }, { role: 'agent', text: '登录功能已经完成。' }],
+    ] as const) {
+      expect(decideSuggestion({ ...IDLE, exchange })).toEqual({ kind: 'silence', reason: 'nothing-unfinished' })
+    }
+  })
+
+  it('offers completed work as a conversation follow-up when an exchange exists', () => {
+    for (const state of [
+      { todos: [todo('已完成', 'completed')], goal: undefined },
+      { todos: undefined, goal: goal('complete', 'disarmed') },
+    ]) {
+      expect(decideSuggestion({ ...IDLE, ...state, exchange: EXCHANGE })).toEqual({
+        kind: 'offer', basis: 'conversation', unfinished: [], goal: undefined,
+      })
+    }
+  })
+
+  it('stays silent when every todo is complete or the goal is complete and there is no exchange', () => {
+    expect(decideSuggestion({ ...IDLE, todos: [todo('已完成', 'completed')] })).toEqual({ kind: 'silence', reason: 'nothing-unfinished' })
+    expect(decideSuggestion({ ...IDLE, goal: goal('complete', 'disarmed') })).toEqual({ kind: 'silence', reason: 'nothing-unfinished' })
   })
 
   it('lets a queued message and plan mode win over unfinished work', () => {
@@ -98,6 +125,24 @@ describe('renderSuggestion', () => {
       'Update the todo list as each item completes; once everything is done, run the relevant checks to confirm the result and briefly report what changed.',
     ].join('\n'))
     expect(renderSuggestion(offer, 'zh-CN')).toBe(renderSuggestion(offer, '中文'))
+  })
+
+  it('writes an ordinary-session next-step template without a zero-todo heading', () => {
+    const offer = offerOf({ ...IDLE, exchange: EXCHANGE })
+    expect(renderSuggestion(offer, '中文')).toBe([
+      '继续推进刚才的工作。',
+      '',
+      '请根据上一轮的结果采取下一步具体行动，必要时检查相关文件、测试或运行结果。',
+      '完成后说明做了什么、验证结果，以及还需要我决定或补充什么。',
+    ].join('\n'))
+    expect(renderSuggestion(offer, undefined)).toBe([
+      'Continue from the last exchange.',
+      '',
+      "Take the next concrete action based on the agent's result, and verify the relevant files, tests, or runtime behavior as needed.",
+      'When done, report what changed, what you verified, and anything you still need from me.',
+    ].join('\n'))
+    expect(renderSuggestion(offer, '中文')).not.toContain('0 项')
+    expect(renderSuggestion(offer, undefined)).not.toContain('0 items')
   })
 
   it('starts from the top of the list when nothing is in progress', () => {
@@ -355,11 +400,26 @@ describe('PromptOptimizer.suggest', () => {
     expect(adapter.requests).toEqual([])
   })
 
-  it('stays silent when every todo is complete or no todo plugin is composed', async () => {
-    for (const values of [{ todos: [todo('已完成', 'completed')] }, { todos: null }, {}]) {
-      const { ctx, sessionId } = await withState(values)
-      expect(await ctx.promptOptimizer.suggest({ sessionId }, signal())).toEqual({ text: '', skipped: true, skipReason: 'nothing-unfinished' })
+  it('offers ordinary templates after a user-agent exchange and stays silent without one', async () => {
+    for (const values of [{ todos: null }, {}] as const) {
+      const state = await withState(values)
+      appendExchange(state.session, '请检查登录功能', '登录功能已经完成并通过测试。')
+      expect(await state.ctx.promptOptimizer.suggest({ sessionId: state.sessionId }, signal())).toEqual({
+        text: renderSuggestion(offerOf({ ...IDLE, exchange: EXCHANGE }), undefined), basis: 'conversation', source: 'template',
+      })
     }
+    const blank = await withState({})
+    expect(await blank.ctx.promptOptimizer.suggest({ sessionId: blank.sessionId }, signal())).toEqual({
+      text: '', skipped: true, skipReason: 'nothing-unfinished',
+    })
+    const complete = await withState({ todos: [todo('已完成', 'completed')] })
+    expect(await complete.ctx.promptOptimizer.suggest({ sessionId: complete.sessionId }, signal())).toEqual({
+      text: '', skipped: true, skipReason: 'nothing-unfinished',
+    })
+    const completedExchange = await withState({ todos: [todo('已完成', 'completed')] })
+    appendExchange(completedExchange.session, '请检查登录功能', '登录功能已经完成并通过测试。')
+    expect(await completedExchange.ctx.promptOptimizer.suggest({ sessionId: completedExchange.sessionId }, signal()))
+      .toMatchObject({ basis: 'conversation', source: 'template' })
   })
 
   it('stays silent while a message is queued or plan mode is in force', async () => {
@@ -441,6 +501,20 @@ describe('PromptOptimizer.suggest with a model', () => {
     expect(adapter.requests[0]).toMatchObject({ provider: 'current-route', model: 'current-model', maxTokens: 400, sessionId })
   })
 
+  it('uses the recent exchange to draft an ordinary-session follow-up', async () => {
+    const adapter = new RecordingAdapter(reply(WRITTEN))
+    const state = await withState({}, { config: LLM, adapter })
+    appendExchange(state.session, '请检查登录功能', '登录功能已经完成并通过测试。')
+
+    const result = await state.ctx.promptOptimizer.suggest({ sessionId: state.sessionId, language: '中文' }, signal())
+
+    expect(result).toEqual({
+      text: WRITTEN, basis: 'conversation', source: 'llm', provider: 'current-route', model: 'current-model', tier: 'standard',
+    })
+    expect(inputOf(adapter.requests[0]!)).toContain('user: 请检查登录功能')
+    expect(inputOf(adapter.requests[0]!)).toContain('agent: 登录功能已经完成并通过测试。')
+  })
+
   it('frames the goal, the todo list, and the user–agent exchange, and logs the request before dispatch', async () => {
     let loggedAtDispatch = false
     let recordsBefore = 0
@@ -520,6 +594,15 @@ describe('PromptOptimizer.suggest with a model', () => {
 
   it('stays silent when the model refuses because the agent waits on the user', async () => {
     const { ctx, sessionId } = await withState({ todos: OPEN }, { config: LLM, adapter: new RecordingAdapter(reply(NO_SUGGESTION_MARKER)) })
+
+    expect(await ctx.promptOptimizer.suggest({ sessionId }, signal())).toEqual({ text: '', skipped: true, skipReason: 'model-declined' })
+  })
+
+  it('still lets the model decline an ordinary follow-up when the agent waits on the user', async () => {
+    const { ctx, sessionId, session } = await withState({}, {
+      config: LLM, adapter: new RecordingAdapter(reply(NO_SUGGESTION_MARKER)),
+    })
+    appendExchange(session, '请检查登录状态', '登录功能已完成。你希望我继续部署还是先补文档？')
 
     expect(await ctx.promptOptimizer.suggest({ sessionId }, signal())).toEqual({ text: '', skipped: true, skipReason: 'model-declined' })
   })

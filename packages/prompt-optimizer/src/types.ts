@@ -493,7 +493,7 @@ export interface PromptEvalRunResult {
 
 /** Wire request for one next-step suggestion: the prompt the user is most likely to send next. */
 export interface PromptSuggestRequest {
-  /** Session whose stalled work the suggestion continues; owns the request log and route fallback. */
+  /** Session whose idle conversation or stalled work the suggestion continues; owns the request log and route fallback. */
   readonly sessionId: SessionId
   /**
    * Self-describing name of the language the suggestion must be written in (for
@@ -519,7 +519,7 @@ export type PromptSuggestSkipReason =
   | 'plan-mode'
   /** An active goal is armed, so the harness continues it on its own. */
   | 'goal-armed'
-  /** Every todo is complete and no goal is stalled. */
+  /** No unfinished todos or stalled goal, and no text exchange to continue. */
   | 'nothing-unfinished'
   /** The same suggestion was already offered for this session and not sent. */
   | 'repeated'
@@ -527,7 +527,7 @@ export type PromptSuggestSkipReason =
   | 'model-declined'
 
 /** Session state a suggestion continues. */
-export type PromptSuggestBasis = 'todos' | 'goal'
+export type PromptSuggestBasis = 'todos' | 'goal' | 'conversation'
 
 /** How a suggestion's text was produced: `template` assembles it deterministically, `llm` has a model write it. */
 export type PromptSuggestSource = 'template' | 'llm'
@@ -556,7 +556,7 @@ export interface PromptSuggestResult {
 export interface PromptOptimizerSettings {
   /** Role slug applied to every request carrying no explicit `role`; absent for no default. */
   readonly defaultRole?: string
-  /** Whether a next-step prompt is offered when the agent stops with unfinished work; absent means on. */
+  /** Whether a next-step prompt may be offered when the agent stops; absent means on. */
   readonly autoSuggest?: boolean
   /** How the suggestion is written: `llm` has a model draft it with the template as fallback; `template` assembles it without a model call. Absent means `llm`. */
   readonly suggestMode?: PromptSuggestMode

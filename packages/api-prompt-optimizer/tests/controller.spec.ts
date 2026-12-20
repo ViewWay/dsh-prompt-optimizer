@@ -444,8 +444,10 @@ it('the vendored suggest codecs round-trip the request, an offer, and every skip
   expect(parameter.strictCodec!.create().safeParse(request).success).toBe(true)
   expect(parameter.strictCodec!.create().safeParse({ language: '中文' }).success).toBe(false)
 
-  const offered = { ...SUGGEST_RESULT, source: 'llm', provider: 'route', model: 'model', tier: 'standard' }
-  expect(method.result.create().parse(offered)).toEqual(offered)
+  for (const basis of ['todos', 'goal', 'conversation'] as const) {
+    const offered = { ...SUGGEST_RESULT, basis, source: 'llm', provider: 'route', model: 'model', tier: 'standard' }
+    expect(method.result.create().parse(offered)).toEqual(offered)
+  }
   for (const skipReason of [
     'disabled', 'session-unavailable', 'inbox-pending', 'plan-mode', 'goal-armed', 'nothing-unfinished', 'repeated', 'model-declined',
   ]) {

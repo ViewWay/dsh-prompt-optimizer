@@ -27,7 +27,7 @@ export interface SuggestGoalView {
   readonly activation?: 'armed' | 'disarmed'
 }
 
-/** Session state one suggestion decision reads; any member may be absent on a host without that plugin. */
+/** Session state one suggestion decision reads; todo and goal state may be absent when their plugins are not composed. */
 export interface SuggestStateInput {
   readonly todos: SuggestTodosView | undefined
   readonly goal: SuggestGoalView | undefined
@@ -35,6 +35,8 @@ export interface SuggestStateInput {
   readonly inboxPending: boolean
   /** Whether plan mode is in force. */
   readonly planActive: boolean
+  /** Nonempty user and agent text messages in the session, oldest first. */
+  readonly exchange: readonly SuggestExchangeLine[]
 }
 
 /** Offer a prompt, and the state it continues. */
@@ -43,7 +45,7 @@ export interface SuggestOffer {
   readonly basis: PromptSuggestBasis
   /** Todo entries that are not completed, in list order. */
   readonly unfinished: readonly SuggestTodo[]
-  /** The stalled goal; present exactly when `basis` is `goal`. */
+  /** The stalled goal; absent for todo and ordinary conversation offers. */
   readonly goal: SuggestGoalView | undefined
 }
 
@@ -88,7 +90,10 @@ function isStalled(goal: SuggestGoalView): boolean {
  * over everything (the user already spoke, or the agent is planning); an
  * armed goal wins over the todo list (the harness continues it by itself, so
  * the momentary idle between its rounds is not a stall); a stalled goal wins
- * over the todo list (it names the work the todos belong to).
+ * over the todo list (it names the work the todos belong to). Open todos win
+ * over an ordinary conversation offer. With no unfinished work, a completed
+ * exchange can still produce a conversation-based offer; an empty session stays
+ * silent.
  * @param input - projections and goal state read for the session.
  * @returns the offer to write, or the reason to stay silent.
  */
@@ -103,8 +108,13 @@ export function decideSuggestion(input: SuggestStateInput): SuggestDecision {
   if (goal !== undefined && isStalled(goal)) {
     return { kind: 'offer', basis: 'goal', unfinished, goal }
   }
-  if (unfinished.length === 0) return { kind: 'silence', reason: 'nothing-unfinished' }
-  return { kind: 'offer', basis: 'todos', unfinished, goal: undefined }
+  if (unfinished.length > 0) return { kind: 'offer', basis: 'todos', unfinished, goal: undefined }
+  const hasUserMessage = input.exchange.some(line => line.role === 'user' && line.text.trim() !== '')
+  const hasAgentMessage = input.exchange.some(line => line.role === 'agent' && line.text.trim() !== '')
+  if (hasUserMessage && hasAgentMessage) {
+    return { kind: 'offer', basis: 'conversation', unfinished: [], goal: undefined }
+  }
+  return { kind: 'silence', reason: 'nothing-unfinished' }
 }
 
 /**
@@ -167,6 +177,12 @@ interface Wording {
   todoStart: string
   /** Closing sentence of the todo template. */
   todoClosing: string
+  /** Heading of the ordinary-session template. */
+  ordinaryHeading: string
+  /** Instruction of the ordinary-session template. */
+  ordinaryNext: string
+  /** Closing sentence of the ordinary-session template. */
+  ordinaryClosing: string
   /** Heading of the goal template; receives the quoted objective. */
   goalHeading(objective: string): string
   /** Status line of a paused goal. */
@@ -189,6 +205,9 @@ const ZH: Wording = {
   todoResume: '请先接着完成进行中的项，再按顺序处理其余待办。',
   todoStart: '请按清单顺序从第一项开始处理。',
   todoClosing: '每完成一项就更新待办清单；全部完成后运行相关检查确认结果，并简要汇报改了什么。',
+  ordinaryHeading: '继续推进刚才的工作。',
+  ordinaryNext: '请根据上一轮的结果采取下一步具体行动，必要时检查相关文件、测试或运行结果。',
+  ordinaryClosing: '完成后说明做了什么、验证结果，以及还需要我决定或补充什么。',
   goalHeading: objective => `继续推进目标：${objective}。`,
   goalPaused: '这个目标目前处于暂停状态。',
   goalStopped: '这个目标的自动续轮已停止。',
@@ -206,6 +225,9 @@ const EN: Wording = {
   todoResume: 'Finish the in-progress item first, then work through the rest in order.',
   todoStart: 'Start with the first item on the list and work down in order.',
   todoClosing: 'Update the todo list as each item completes; once everything is done, run the relevant checks to confirm the result and briefly report what changed.',
+  ordinaryHeading: 'Continue from the last exchange.',
+  ordinaryNext: "Take the next concrete action based on the agent's result, and verify the relevant files, tests, or runtime behavior as needed.",
+  ordinaryClosing: 'When done, report what changed, what you verified, and anything you still need from me.',
   goalHeading: objective => `Continue working toward the goal: ${objective}.`,
   goalPaused: 'The goal is currently paused.',
   goalStopped: 'Automatic continuation is currently off for this goal.',
@@ -225,6 +247,9 @@ const EN: Wording = {
 function render(offer: SuggestOffer, wording: Wording): string {
   const todos = offer.unfinished
   const bullets = todoLines(todos, wording.labels, wording.more)
+  if (offer.basis === 'conversation') {
+    return [wording.ordinaryHeading, '', wording.ordinaryNext, wording.ordinaryClosing].join('\n')
+  }
   if (offer.basis === 'todos') {
     return [
       wording.todoHeading(todos.length),
@@ -324,7 +349,7 @@ export function recentExchange(messages: readonly SuggestExchangeLine[]): readon
  */
 export function suggestionSystemPrompt(language: string | undefined): string {
   return [
-    'You write the next message a user will send to their coding agent. The agent has just stopped in the middle of a task. You receive the session goal, the todo list, and the last messages exchanged. Write the one prompt the user is most likely to send next to move the task forward.',
+    'You write the next message a user will send to their coding agent. The agent has just finished a turn and is idle. You receive the session goal, the todo list, and the last messages exchanged. Write the one prompt the user is most likely to send next to move the task forward.',
     '',
     'Rules:',
     language === undefined
@@ -333,7 +358,7 @@ export function suggestionSystemPrompt(language: string | undefined): string {
     '2. Output only the prompt text itself: no preamble, no explanation, no quotation marks, no code fences, no heading.',
     '3. Write in the user\'s voice as an instruction to the agent. Never answer the agent, never perform the task, never report progress, and never mention that the prompt was suggested.',
     '4. Ground every statement in the given state. Never invent requirements, decisions, file paths, results, or facts the user never stated.',
-    '5. Name the concrete next step first — the in-progress item, or the blocker of a stalled goal — then say what to do as items complete and how to verify the result and report at the end.',
+    '5. Name the concrete next step first — the in-progress item, or the blocker of a stalled goal. When there is no stalled goal and no unfinished todo, use the last exchange to suggest a concrete follow-up that moves the work forward. Then say what to do as items complete and how to verify the result and report at the end.',
     '6. Keep it under about 150 words; a short specific prompt beats a long generic one.',
     `7. When the agent's last message waits on the user — asks for a decision, a choice, or information only the user can give — output exactly ${NO_SUGGESTION_MARKER} instead of answering on the user's behalf.`,
   ].join('\n')

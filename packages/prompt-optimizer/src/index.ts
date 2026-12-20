@@ -457,7 +457,7 @@ export interface Config {
   readonly metrics: boolean
   /** Whether adopted results persist as same-domain precedents that later rounds reference. */
   readonly precedents: boolean
-  /** Whether a next-step prompt may be offered when the agent stops with unfinished work. */
+  /** Whether a next-step prompt may be offered when the agent stops. */
   readonly autoSuggest: boolean
   /** How suggestion text is produced: `llm` drafts it with a model and falls back to the template; `template` assembles it without a model call. */
   readonly suggestMode: PromptSuggestMode
@@ -1904,10 +1904,10 @@ export default class PromptOptimizer extends Service {
   /**
    * Offer the prompt the user is most likely to send next, or name why the
    * session deserves silence. Everything the decision needs is read on this
-   * side — the todo list, the session goal, the inbox, and plan mode — so the
-   * client never mirrors it. With `suggestMode: 'llm'` a model drafts the text
-   * from the goal, the todo list, and the last messages; it may refuse when
-   * the agent waits on the user's own answer, and every other failure (no
+   * side — the todo list, the session goal, the inbox, plan mode, and the last
+   * user/agent text exchange — so the client never mirrors it. With
+   * `suggestMode: 'llm'` a model drafts the text from that state; it may refuse
+   * when the agent waits on the user's own answer, and every other failure (no
    * route, timeout, cut-off or unusable output) falls back to the template.
    * A suggestion identical to the one already offered for the session is
    * withheld.
@@ -1953,7 +1953,7 @@ export default class PromptOptimizer extends Service {
    * propagates; every other failure answers `fallback` instead of throwing,
    * because nobody is waiting on a suggestion as an error.
    * @param session - live session that stopped.
-   * @param state - projections read for the session; the complete todo list joins the input.
+   * @param state - projections, goal state, and exchange read for the session.
    * @param offer - the state the suggestion continues.
    * @param language - normalized output language.
    * @param previous - suggestion already offered, when another one is asked for.
@@ -1979,7 +1979,7 @@ export default class PromptOptimizer extends Service {
     const input = suggestionUserInput({
       goal: offer.goal,
       todos: state.todos ?? [],
-      exchange: recentExchange(this.exchangeLines(session)),
+      exchange: recentExchange(state.exchange),
       ...(previous !== undefined ? { previous } : {}),
     })
     const system = suggestionSystemPrompt(language)
@@ -2045,9 +2045,9 @@ export default class PromptOptimizer extends Service {
   }
 
   /**
-   * Read the host-side state one suggestion decision needs. Every projection
-   * and the goal service are optional: a host without one reports absence,
-   * and the decision stays silent rather than guessing.
+   * Read the host-side state one suggestion decision needs. Todo and goal
+   * projections are optional; an ordinary conversation offer needs both user
+   * and agent text from the session exchange.
    * @param session - live session that stopped.
    * @returns the inputs {@link decideSuggestion} reads.
    */
@@ -2061,6 +2061,7 @@ export default class PromptOptimizer extends Service {
       goal: this.currentGoal(session),
       inboxPending: inbox != null && (inbox['next-turn'].length > 0 || inbox['next-step'].length > 0),
       planActive: plan?.active === true,
+      exchange: this.exchangeLines(session),
     }
   }
 
