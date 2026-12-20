@@ -13,4 +13,5 @@ lib/
 .video_agent/
 .tmp/
 .zcode/
+.zcode-wiki/
 .pnpm-store/
