@@ -240,6 +240,7 @@ function registerUi(ctx: Context): void {
             // The resolved role (host defaultRole included) is what the round used.
             phase: 'ready', draft: state.draft, previousAttempts: state.previousAttempts, role: result.value.role,
             direction: state.direction, target: state.target,
+            ...(state.lineagePromptId !== undefined ? { lineagePromptId: state.lineagePromptId } : {}),
             ...(state.clarifications !== undefined && state.clarifications.length > 0 ? { clarifications: state.clarifications } : {}),
             ...(state.goalCriteria !== undefined && state.goalCriteria.length > 0 ? { goalCriteria: state.goalCriteria } : {}),
             ...(state.queueItemId !== undefined ? { queueItemId: state.queueItemId } : {}),
@@ -253,6 +254,7 @@ function registerUi(ctx: Context): void {
           draft[sessionId] = {
             phase: 'failed', draft: state.draft, previousAttempts: state.previousAttempts, role: state.role,
             direction: state.direction, target: state.target,
+            ...(state.lineagePromptId !== undefined ? { lineagePromptId: state.lineagePromptId } : {}),
             ...(state.clarifications !== undefined && state.clarifications.length > 0 ? { clarifications: state.clarifications } : {}),
             ...(state.goalCriteria !== undefined && state.goalCriteria.length > 0 ? { goalCriteria: state.goalCriteria } : {}),
             ...(state.queueItemId !== undefined ? { queueItemId: state.queueItemId } : {}),
@@ -279,6 +281,7 @@ function registerUi(ctx: Context): void {
       draft[sessionId] = {
         phase: 'running', draft: state.draft, previousAttempts: state.previousAttempts, role: state.role,
         direction: state.direction,
+        ...(state.lineagePromptId !== undefined ? { lineagePromptId: state.lineagePromptId } : {}),
         ...(state.clarifications !== undefined && state.clarifications.length > 0 ? { clarifications: state.clarifications } : {}),
         ...(state.goalCriteria !== undefined && state.goalCriteria.length > 0 ? { goalCriteria: state.goalCriteria } : {}),
         ...(state.queueItemId !== undefined ? { queueItemId: state.queueItemId } : {}),
@@ -308,6 +311,7 @@ function registerUi(ctx: Context): void {
           draft[sessionId] = {
             phase: 'ready', draft: state.draft, previousAttempts: state.previousAttempts, role: state.role,
             direction: state.direction,
+            ...(state.lineagePromptId !== undefined ? { lineagePromptId: state.lineagePromptId } : {}),
             ...(state.clarifications !== undefined && state.clarifications.length > 0 ? { clarifications: state.clarifications } : {}),
             ...(state.goalCriteria !== undefined && state.goalCriteria.length > 0 ? { goalCriteria: state.goalCriteria } : {}),
             ...(state.queueItemId !== undefined ? { queueItemId: state.queueItemId } : {}),
@@ -323,6 +327,7 @@ function registerUi(ctx: Context): void {
           draft[sessionId] = {
             phase: 'failed', draft: state.draft, previousAttempts: state.previousAttempts, role: state.role,
             direction: state.direction,
+            ...(state.lineagePromptId !== undefined ? { lineagePromptId: state.lineagePromptId } : {}),
             ...(state.clarifications !== undefined && state.clarifications.length > 0 ? { clarifications: state.clarifications } : {}),
             ...(state.goalCriteria !== undefined && state.goalCriteria.length > 0 ? { goalCriteria: state.goalCriteria } : {}),
             ...(state.queueItemId !== undefined ? { queueItemId: state.queueItemId } : {}),
@@ -349,6 +354,7 @@ function registerUi(ctx: Context): void {
       draft[sessionId] = {
         phase: 'interviewing', draft: base.draft, previousAttempts: base.previousAttempts, role: base.role, target: base.target,
         direction: base.direction,
+        ...(base.lineagePromptId !== undefined ? { lineagePromptId: base.lineagePromptId } : {}),
         ...(base.queueItemId !== undefined ? { queueItemId: base.queueItemId } : {}),
         ...(mode === 'goal' ? { interviewMode: 'goal' } : {}),
         questions: undefined, answers: {}, goalCriteria: base.goalCriteria,
@@ -378,6 +384,7 @@ function registerUi(ctx: Context): void {
           draft[sessionId] = {
             phase: 'failed', draft: base.draft, previousAttempts: base.previousAttempts, role: base.role,
             direction: base.direction,
+            ...(base.lineagePromptId !== undefined ? { lineagePromptId: base.lineagePromptId } : {}),
             ...(base.queueItemId !== undefined ? { queueItemId: base.queueItemId } : {}),
             result: undefined, error: message, apply: base.apply,
           }
@@ -445,6 +452,7 @@ function registerUi(ctx: Context): void {
     runRound(sessionId, {
       draft: state.draft, previousAttempts: rejected, apply: state.apply ?? (() => {}), target,
       role, direction: direction ?? state.direction, force: true, clarifications: state.clarifications, goalCriteria: state.goalCriteria, queueItemId: state.queueItemId,
+      ...(state.lineagePromptId !== undefined ? { lineagePromptId: state.lineagePromptId } : {}),
     })
   }
 
@@ -528,6 +536,7 @@ function registerUi(ctx: Context): void {
       runCandidates(sessionId, {
         draft: state.draft, previousAttempts: state.previousAttempts, apply: state.apply ?? (() => {}), target: 'draft',
         role: state.role, direction: state.direction, force: true, clarifications: state.clarifications, goalCriteria: state.goalCriteria, queueItemId: state.queueItemId,
+        ...(state.lineagePromptId !== undefined ? { lineagePromptId: state.lineagePromptId } : {}),
       })
     },
     selectCandidate: (sessionId: SessionId, index: number): void => {
@@ -577,6 +586,7 @@ function registerUi(ctx: Context): void {
       runInterview(sessionId, {
         draft: state.draft, previousAttempts: state.previousAttempts, apply: state.apply ?? (() => {}), target: 'draft',
         role: state.role, direction: state.direction, force: false, goalCriteria: state.goalCriteria, queueItemId: state.queueItemId,
+        ...(state.lineagePromptId !== undefined ? { lineagePromptId: state.lineagePromptId } : {}),
       }, state.goalCriteria !== undefined && state.goalCriteria.length > 0 ? 'goal' : undefined)
     },
     answerInterview: (sessionId: SessionId, index: number, value: string): void => {
@@ -610,6 +620,7 @@ function registerUi(ctx: Context): void {
         role: state.role, direction: state.direction, force: true,
         ...(clarifications.length > 0 ? { clarifications } : {}),
         ...(goalCriteria !== undefined && goalCriteria.length > 0 ? { goalCriteria } : {}),
+        ...(state.lineagePromptId !== undefined ? { lineagePromptId: state.lineagePromptId } : {}),
         queueItemId: state.queueItemId,
       })
     },
@@ -620,6 +631,7 @@ function registerUi(ctx: Context): void {
       runRound(sessionId, {
         draft: state.draft, previousAttempts: state.previousAttempts, apply: state.apply ?? (() => {}), target: 'draft',
         role: state.role, direction: state.direction, force: false, goalCriteria: state.goalCriteria, queueItemId: state.queueItemId,
+        ...(state.lineagePromptId !== undefined ? { lineagePromptId: state.lineagePromptId } : {}),
       })
     },
     openLibrary: (sessionId: SessionId, insert: (text: string) => void): void => {

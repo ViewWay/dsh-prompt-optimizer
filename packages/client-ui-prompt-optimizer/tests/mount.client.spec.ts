@@ -13,6 +13,7 @@ import { mountPromptOptimizer, inject } from '../src/client/mount.ts'
 import { apply as hostApply } from '../src/index.ts'
 import { OptimizeButton } from '../src/client/OptimizeButton.tsx'
 import { PreviewPanel } from '../src/client/PreviewPanel.tsx'
+import { LibraryPanel } from '../src/client/LibraryPanel.tsx'
 import { QueueItemOptimizeEntry } from '../src/client/QueueItemOptimizeEntry.tsx'
 import {
   PromptOptimizerSettings, type PromptOptimizerSettingsInjected, type PromptOptimizerSettingsProps,
@@ -704,6 +705,34 @@ it('opens the checkup panel, runs the deterministic scan, and closes cleanly', a
     expect(b.published).toHaveLength(1)
     await b.published[0]!.delegate()
     expect(b.published).toHaveLength(0)
+    await fiber.dispose()
+  } finally { await b.ctx.fiber.dispose() }
+})
+
+it('keeps library lineage across a re-optimized round and the later save', async () => {
+  const savePrompt = vi.fn(async () => ({ ok: true as const, value: {} }))
+  const b = await fixture(undefined, undefined, true, { savePrompt })
+  try {
+    const fiber = b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptOptimizer(ctx, REMOTE) })
+    await fiber
+    const composers = b.ctx.slots.entries('conversation.composer')
+    const library = composers.find(item => item.component === LibraryPanel)!.inject!() as unknown as {
+      reoptimize: (sessionId: SessionId, text: string, promptId?: string) => void
+    }
+    const preview = composers.find(item => item.component === PreviewPanel)!.inject!() as unknown as {
+      saveToLibrary: (sessionId: SessionId, title: string, text: string) => Promise<void>
+    }
+    library.reoptimize(SESSION, '旧文案', 'prompt-lineage-1')
+    await vi.waitFor(() => { expect(stateOf(b.ctx)?.phase).toBe('ready') })
+    expect(stateOf(b.ctx)?.lineagePromptId).toBe('prompt-lineage-1')
+    actionsOf(b.ctx).regenerate(SESSION)
+    await vi.waitFor(() => { expect(b.round).toHaveBeenCalledTimes(2); expect(stateOf(b.ctx)?.phase).toBe('ready') })
+    expect(stateOf(b.ctx)?.lineagePromptId).toBe('prompt-lineage-1')
+    await preview.saveToLibrary(SESSION, '标题', '优化后的提示词')
+    expect(savePrompt).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ sessionId: SESSION, promptId: 'prompt-lineage-1' }),
+      expect.any(AbortSignal),
+    )
     await fiber.dispose()
   } finally { await b.ctx.fiber.dispose() }
 })
