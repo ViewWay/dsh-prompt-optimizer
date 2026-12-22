@@ -167,57 +167,55 @@ export function OptimizeButton(
   }
 
   return (
-    <Tooltip label={t(busy ? 'optimizing' : draftReady || queueReady ? 'optimize' : 'optimizeDisabled')} side="top" portal>
-      <span className={css.triggerAnchor}>
-        {recommendations.length > 0 && !busy && (
-          <span className={css.recommendRow}>
-            {recommendations.map(recommendation => (
-              <button
-                key={recommendation.id} type="button" className={css.recommendChip}
-                aria-label={t('recommendRole', { name: recommendation.name })}
-                onClick={() => { startWith(recommendation.id) }}
-              >
-                {recommendation.name}
-              </button>
-            ))}
-          </span>
-        )}
-        <Tooltip label={t('contextOpen')} side="top" portal>
-          <Button
-            className={css.trigger} size="sm" aria-label={t('contextOpen')} data-testid="open-context"
-            onClick={() => { openContext(sessionId) }}
-          >
-            <IconCheckOutlineMedium size={20} />
-          </Button>
-        </Tooltip>
-        <Tooltip label={t('libraryOpen')} side="top" portal>
-          <Button
-            className={css.trigger} size="sm" aria-label={t('libraryOpen')} data-testid="open-library"
-            onClick={() => { openLibrary(sessionId, text => { inputActions.setDraft(text) }) }}
-          >
-            <IconArchiveOutlineMedium size={20} />
-          </Button>
-        </Tooltip>
-        <Tooltip label={t('interview')} side="top" portal>
-          <Button
-            className={css.trigger} size="sm" disabled={disabled} aria-label={t('interview')} data-testid="start-interview"
-            onClick={() => { interviewWith() }}
-          >
-            <IconQuestionOutlineMedium size={20} />
-          </Button>
-        </Tooltip>
-        <Tooltip label={t('goalInterview')} side="top" portal>
-          <Button
-            className={css.trigger} size="sm" disabled={disabled} aria-label={t('goalInterview')} data-testid="start-goal-interview"
-            onClick={() => { goalInterviewWith() }}
-          >
-            <IconChecklistOutlineMedium size={20} />
-          </Button>
-        </Tooltip>
-        <Button className={css.trigger} size="sm" disabled={disabled} aria-label={t('optimize')} onClick={() => { startWith() }}>
-          {busy ? <StateDot state="ongoing" /> : <IconThinkOutlineMedium size={20} />}
+    <span className={css.triggerAnchor}>
+      {recommendations.length > 0 && !busy && (
+        <span className={css.recommendRow}>
+          {recommendations.map(recommendation => (
+            <button
+              key={recommendation.id} type="button" className={css.recommendChip}
+              aria-label={t('recommendRole', { name: recommendation.name })}
+              onClick={() => { startWith(recommendation.id) }}
+            >
+              {recommendation.name}
+            </button>
+          ))}
+        </span>
+      )}
+      <Tooltip label={t('contextOpen')} side="top" portal>
+        <Button
+          className={css.trigger} size="sm" aria-label={t('contextOpen')} data-testid="open-context"
+          onClick={() => { openContext(sessionId) }}
+        >
+          <IconCheckOutlineMedium size={20} />
         </Button>
-      </span>
-    </Tooltip>
+      </Tooltip>
+      <Tooltip label={t('libraryOpen')} side="top" portal>
+        <Button
+          className={css.trigger} size="sm" aria-label={t('libraryOpen')} data-testid="open-library"
+          onClick={() => { openLibrary(sessionId, text => { inputActions.setDraft(text) }) }}
+        >
+          <IconArchiveOutlineMedium size={20} />
+        </Button>
+      </Tooltip>
+      <Tooltip label={t('interview')} side="top" portal>
+        <Button
+          className={css.trigger} size="sm" disabled={disabled} aria-label={t('interview')} data-testid="start-interview"
+          onClick={() => { interviewWith() }}
+        >
+          <IconQuestionOutlineMedium size={20} />
+        </Button>
+      </Tooltip>
+      <Tooltip label={t('goalInterview')} side="top" portal>
+        <Button
+          className={css.trigger} size="sm" disabled={disabled} aria-label={t('goalInterview')} data-testid="start-goal-interview"
+          onClick={() => { goalInterviewWith() }}
+        >
+          <IconChecklistOutlineMedium size={20} />
+        </Button>
+      </Tooltip>
+      <Button className={css.trigger} size="sm" disabled={disabled} aria-label={t('optimize')} onClick={() => { startWith() }}>
+        {busy ? <StateDot state="ongoing" /> : <IconThinkOutlineMedium size={20} />}
+      </Button>
+    </span>
   )
 }

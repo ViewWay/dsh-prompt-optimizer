@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { PROMPT_EVAL_DEFAULT_SAMPLES, PROMPT_EVAL_MAX_SAMPLES } from '@yimiliya/dsh-prompt-optimizer/types'
-import type { PromptContextCheckResult, PromptContextFinding, PromptContextFixResult, PromptEvalRunResult } from '@yimiliya/dsh-prompt-optimizer/types'
+import type { PromptContextCheckResult, PromptContextFinding, PromptContextFixResult, PromptEvalCase, PromptEvalMatrixResult, PromptEvalReflectionResult, PromptEvalRoute, PromptEvalRunResult, PromptEvalSignal } from '@yimiliya/dsh-prompt-optimizer/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PromptContextPreview } from './optimization.ts'
+import { EvalDatasetPanel } from './EvalDatasetPanel.tsx'
 import css from './ContextPanel.module.css'
 
 /** Finding kinds the repair flow can propose a fix for. */
@@ -17,11 +18,20 @@ const FIXABLE_KINDS: readonly FixableKind[] = ['stale-skill-reference', 'duplica
 /** Host verbs the mount injects: the scan, the repair, the evidence pack, and the close. */
 export interface ContextPanelInjected {
   /** Run the deterministic scan for the Session; a failing call surfaces the error state. */
-  contextCheck: (sessionId: SessionId) => Promise<PromptContextCheckResult>
+  contextCheck: (sessionId: SessionId, routes?: readonly PromptEvalRoute[]) => Promise<PromptContextCheckResult>
   /** Propose (or, with `confirm`, apply) one repair for a fixable finding. */
   contextFix: (sessionId: SessionId, kind: FixableKind, subject: string, detail: string, confirm?: boolean) => Promise<PromptContextFixResult>
   /** Run the bundled evidence pack on the Session's route: rewrite plus judge, per sample. */
   runEvalPack: (sessionId: SessionId, count?: number) => Promise<PromptEvalRunResult>
+  listEvalCases: () => Promise<{ readonly cases: readonly PromptEvalCase[]; readonly counts: Readonly<Record<'optimization' | 'validation' | 'test', number>> }>
+  listEvalSignals: () => Promise<{ readonly signals: readonly PromptEvalSignal[] }>
+  saveEvalCase: (sessionId: SessionId, title: string, prompt: string, split: 'optimization' | 'validation' | 'test', assertions: readonly { kind: 'contains' | 'not-contains'; value: string }[]) => Promise<PromptEvalCase>
+  deleteEvalCase: (sessionId: SessionId, id: string) => Promise<void>
+  evaluateCase: (sessionId: SessionId, caseId: string, prompt: string, promptVersionId?: string) => Promise<PromptEvalSignal>
+  judgeCase: (sessionId: SessionId, caseId: string, candidatePrompt: string, promptVersionId?: string) => Promise<PromptEvalSignal>
+  runEvalMatrix: (sessionId: SessionId, routes: readonly PromptEvalRoute[], caseIds: readonly string[], candidatePrompt: string, maxCalls: number) => Promise<PromptEvalMatrixResult>
+  evolveFromEval: (sessionId: SessionId, candidatePrompt: string, maxRounds: number, maxCalls: number) => Promise<PromptEvalReflectionResult>
+  reportHumanEval: (sessionId: SessionId, caseId: string, score: number, passed?: boolean, note?: string, promptVersionId?: string) => Promise<PromptEvalSignal>
   /** Close the checkup panel. */
   closeContext: (sessionId: SessionId) => void
 }
@@ -48,7 +58,7 @@ type ScanPhase = 'loading' | 'ready' | 'failed'
 type EvalPhase = { state: 'idle' } | { state: 'running' } | { state: 'failed'; error: string } | { state: 'done'; result: PromptEvalRunResult }
 
 /** Render one Session's context checkup in the composer seat. */
-export function ContextPanel({ sessionId, contextCheck, contextFix, runEvalPack, closeContext, t }: ContextPanelProps) {
+export function ContextPanel({ sessionId, contextCheck, contextFix, runEvalPack, listEvalCases, listEvalSignals, saveEvalCase, deleteEvalCase, evaluateCase, judgeCase, runEvalMatrix, evolveFromEval, reportHumanEval, closeContext, t }: ContextPanelProps) {
   const [phase, setPhase] = useState<ScanPhase>('loading')
   const [report, setReport] = useState<PromptContextCheckResult | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
@@ -279,6 +289,20 @@ export function ContextPanel({ sessionId, contextCheck, contextFix, runEvalPack,
                   </>
                   : null}
               </div>
+              <EvalDatasetPanel
+                sessionId={sessionId}
+                t={t}
+                listEvalCases={listEvalCases}
+                listEvalSignals={listEvalSignals}
+                saveEvalCase={saveEvalCase}
+                deleteEvalCase={deleteEvalCase}
+                evaluateCase={evaluateCase}
+                judgeCase={judgeCase}
+                contextCheck={contextCheck}
+                runEvalMatrix={runEvalMatrix}
+                evolveFromEval={evolveFromEval}
+                reportHumanEval={reportHumanEval}
+              />
             </>
             : null}
         </div>

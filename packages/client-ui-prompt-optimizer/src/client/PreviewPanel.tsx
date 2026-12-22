@@ -499,6 +499,14 @@ export function PreviewPanel(props: PreviewPanelProps) {
           && state.candidates.every(candidate => candidate.scores === undefined)
           ? <p className={css.noChanges} data-testid="candidates-unjudged">{t('judgeUnavailable')}</p>
           : null}
+        {(() => {
+          const selected = state.selectedCandidate === undefined ? undefined : state.candidates?.[state.selectedCandidate]
+          return selected?.scores !== undefined && selected.scores.faithfulness < 7
+            ? <p className={css.noChanges} data-testid="constraint-retention-warning">
+              {t('constraintRetentionWarning', { label: selected.label })}
+            </p>
+            : null
+        })()}
         {ready && !skipped && state.result.suggestDistill === true && distillation.pending === undefined && distillation.doneName === undefined
           ? <div className={css.critique} data-testid="distill-suggest">
             <p className={css.noChanges}>{t('distillSuggest')}</p>

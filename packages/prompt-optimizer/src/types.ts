@@ -337,6 +337,8 @@ export interface PromptContextFinding {
 export interface PromptContextCheckRequest {
   /** Session whose scoped system prompt and working directory scope the scan. */
   readonly sessionId: SessionId
+  /** Optional explicit routes to compare against the standing-context estimate. */
+  readonly routes?: readonly PromptEvalRoute[]
 }
 
 /** Outcome of one context scan. */
@@ -363,6 +365,18 @@ export interface PromptContextCheckResult {
   }
   /** Findings in scan order; empty when the context is clean. */
   readonly findings: readonly PromptContextFinding[]
+  /** Route capacity comparison; undefined when no routes were requested. */
+  readonly routeBudgets?: readonly PromptContextRouteBudget[]
+}
+
+/** Rough capacity comparison for one exact model route. */
+export interface PromptContextRouteBudget {
+  readonly provider: string
+  readonly model: string
+  readonly estimatedTokens: number
+  readonly contextWindow?: number
+  readonly estimatedRemainingTokens?: number
+  readonly status: 'known' | 'unknown' | 'failed'
 }
 
 /** Finding kinds the repair flow can propose a fix for. */
@@ -432,6 +446,16 @@ export interface PromptLibrarySaveRequest {
   readonly title: string
   /** Complete optimized text to store; non-empty. */
   readonly text: string
+  /** Existing logical prompt id when this save creates a child version. */
+  readonly promptId?: string
+  /** Parent version id; absent starts a new logical prompt lineage. */
+  readonly parentVersionId?: string
+  /** Route that generated this version; absent denotes a manual edit. */
+  readonly provider?: string
+  readonly model?: string
+  readonly tier?: ModelTier
+  /** Optimization target this version was produced for. */
+  readonly target?: PromptOptimizeTarget
 }
 
 /** Wire request to delete one stored entry from the prompt library. */
@@ -454,6 +478,42 @@ export interface PromptLibraryEntry {
   readonly createdAt: string
   /** Session that produced the entry, as provenance. */
   readonly sourceSessionId: SessionId
+  /** Stable id shared by every version of one logical prompt. Optional for legacy rows. */
+  readonly promptId?: string | undefined
+  /** Previous immutable version in this lineage. */
+  readonly parentVersionId?: string | undefined
+  /** Version copied by a rollback-created child version. */
+  readonly restoredFromVersionId?: string | undefined
+  /** Route that produced this version; absent for old or manually edited entries. */
+  readonly provider?: string | undefined
+  readonly model?: string | undefined
+  readonly tier?: ModelTier | undefined
+  readonly target?: PromptOptimizeTarget | undefined
+}
+
+/** Request to create a new immutable version by restoring an existing one. */
+export interface PromptLibraryRestoreRequest {
+  readonly sessionId: SessionId
+  readonly versionId: string
+}
+
+/** Portable, self-contained prompt-library export. */
+export interface PromptLibraryExport {
+  readonly format: 'dsh-prompt-library'
+  readonly schemaVersion: 1
+  readonly entries: readonly PromptLibraryEntry[]
+}
+
+/** Request to validate and import a portable prompt-library export. */
+export interface PromptLibraryImportRequest {
+  readonly sessionId: SessionId
+  readonly payload: string
+}
+
+/** Result of an import with source-to-local version ID remapping. */
+export interface PromptLibraryImportResult {
+  readonly imported: readonly PromptLibraryEntry[]
+  readonly idMap: Readonly<Record<string, string>>
 }
 
 /** Wire request to run the bundled evidence pack: rewrite and judge N fuzzy samples on the current route. */
@@ -494,6 +554,163 @@ export interface PromptEvalRunResult {
   readonly tier?: ModelTier
   /** Usage summed over every round the run dispatched; absent until one arrives. */
   readonly usage?: TokenUsage
+}
+
+/** Dataset partition used to prevent optimization examples from leaking into final reporting. */
+export type PromptEvalSplit = 'optimization' | 'validation' | 'test'
+
+/** Deterministic assertion applied to a rewritten prompt. */
+export interface PromptEvalAssertion {
+  readonly kind: 'contains' | 'not-contains'
+  readonly value: string
+}
+
+/** User-authored task example stored in one evaluation partition. */
+export interface PromptEvalCase {
+  readonly id: string
+  readonly title: string
+  readonly prompt: string
+  readonly split: PromptEvalSplit
+  readonly assertions: readonly PromptEvalAssertion[]
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+/** Request to add or update one user evaluation example. */
+export interface PromptEvalCaseSaveRequest {
+  readonly sessionId: SessionId
+  readonly id?: string
+  readonly title: string
+  readonly prompt: string
+  readonly split: PromptEvalSplit
+  readonly assertions?: readonly PromptEvalAssertion[]
+}
+
+/** Request to remove one user evaluation example. */
+export interface PromptEvalCaseDeleteRequest {
+  readonly sessionId: SessionId
+  readonly id: string
+}
+
+/** Summary of stored examples grouped by their data-leakage partition. */
+export interface PromptEvalDataset {
+  readonly cases: readonly PromptEvalCase[]
+  readonly counts: Readonly<Record<PromptEvalSplit, number>>
+}
+
+/** Evaluation signal kind; model scores assess prompt quality, not downstream task completion. */
+export type PromptEvalSignalKind = 'deterministic' | 'human' | 'model-prompt-quality'
+
+/** Persisted result for one evaluator applied to one case and one prompt version. */
+export interface PromptEvalSignal {
+  readonly id: string
+  readonly caseId: string
+  readonly promptVersionId?: string | undefined
+  readonly kind: PromptEvalSignalKind
+  readonly passed?: boolean | undefined
+  readonly score?: number | undefined
+  readonly note?: string | undefined
+  readonly provider?: string | undefined
+  readonly model?: string | undefined
+  readonly split: PromptEvalSplit
+  readonly createdAt: string
+}
+
+/** Request to record a human evaluation for a case and prompt. */
+export interface PromptEvalHumanSignalRequest {
+  readonly sessionId: SessionId
+  readonly caseId: string
+  readonly promptVersionId?: string
+  readonly score: number
+  readonly passed?: boolean
+  readonly note?: string
+}
+
+/** Request to run deterministic assertions against one candidate prompt. */
+export interface PromptEvalDeterministicRequest {
+  readonly sessionId: SessionId
+  readonly caseId: string
+  readonly candidatePrompt: string
+  readonly promptVersionId?: string
+}
+
+/** Request to compare one candidate prompt with the original case using the model-quality judge. */
+export interface PromptEvalModelRequest {
+  readonly sessionId: SessionId
+  readonly caseId: string
+  readonly candidatePrompt: string
+  readonly promptVersionId?: string
+}
+
+/** Request to tune one generated candidate using only the optimization partition. */
+export interface PromptEvalReflectionRequest {
+  readonly sessionId: SessionId
+  readonly candidatePrompt: string
+  readonly direction?: PromptOptimizeDirection
+  readonly maxRounds?: number
+  readonly maxCalls?: number
+}
+
+/** One revision in a bounded reflection run. */
+export interface PromptEvalReflectionStep {
+  readonly round: number
+  readonly parent: string
+  readonly candidate: string
+  readonly failedCaseIds: readonly string[]
+  readonly improved: number
+}
+
+/** Result of bounded feedback-guided evolution. */
+export interface PromptEvalReflectionResult {
+  readonly candidatePrompt: string
+  readonly steps: readonly PromptEvalReflectionStep[]
+  readonly calls: number
+  readonly stoppedBy: 'max-rounds' | 'max-calls' | 'no-improvement' | 'all-passed' | 'no-optimization-cases'
+  readonly validationSignals: readonly PromptEvalSignal[]
+}
+
+/** All signals currently recorded for user-authored evaluation cases. */
+export interface PromptEvalSignalsResult {
+  readonly signals: readonly PromptEvalSignal[]
+}
+
+/** One explicit model route in a bounded task-evaluation matrix. */
+export interface PromptEvalRoute {
+  readonly provider: string
+  readonly model: string
+}
+
+/** Run user-authored test/validation tasks independently on explicit model routes. */
+export interface PromptEvalMatrixRequest {
+  readonly sessionId: SessionId
+  readonly routes: readonly PromptEvalRoute[]
+  readonly caseIds: readonly string[]
+  readonly candidatePrompt: string
+  readonly repetitions?: number
+  readonly maxCalls: number
+  readonly maxOutputTokens?: number
+}
+
+/** One model/case/repetition result. Failed calls remain explicit and are not scored as zero. */
+export interface PromptEvalMatrixRow {
+  readonly caseId: string
+  readonly route: PromptEvalRoute
+  readonly repetition: number
+  readonly status: 'ok' | 'failed'
+  readonly output?: string
+  readonly error?: string
+  readonly passedAssertions?: number
+  readonly totalAssertions?: number
+  readonly durationMs: number
+  readonly inputTokens?: number
+  readonly outputTokens?: number
+}
+
+/** Bounded prompt-task matrix output. */
+export interface PromptEvalMatrixResult {
+  readonly rows: readonly PromptEvalMatrixRow[]
+  readonly calls: number
+  readonly requestedCalls: number
 }
 
 /** Settings section this plugin's bundle page edits over the `prompt-optimizer` namespace. */

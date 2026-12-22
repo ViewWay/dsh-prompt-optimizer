@@ -21,6 +21,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'prompt-optimizer/context-fix-failed': { readonly reason: string }
     /** One evidence-pack run failed; `reason` names the typed service failure. */
     'prompt-optimizer/eval-failed': { readonly reason: string }
+    /** One user evaluation dataset operation failed; `reason` names the typed service failure. */
+    'prompt-optimizer/eval-dataset-failed': { readonly reason: string }
     /** One intent-clarification interview round failed; `reason` names the typed service failure. */
     'prompt-optimizer/interview-failed': { readonly reason: string }
     /** One local-metrics operation failed; `reason` names the typed service failure. */
@@ -47,11 +49,31 @@ export type {
   PromptContextFixKind,
   PromptContextFixRequest,
   PromptContextFixResult,
+  PromptContextRouteBudget,
   PromptDistillRequest,
   PromptDistillResult,
   PromptEvalRunRequest,
   PromptEvalRunResult,
   PromptEvalSampleOutcome,
+  PromptEvalAssertion,
+  PromptEvalCase,
+  PromptEvalCaseDeleteRequest,
+  PromptEvalCaseSaveRequest,
+  PromptEvalDataset,
+  PromptEvalDeterministicRequest,
+  PromptEvalHumanSignalRequest,
+  PromptEvalModelRequest,
+  PromptEvalMatrixRequest,
+  PromptEvalMatrixResult,
+  PromptEvalMatrixRow,
+  PromptEvalRoute,
+  PromptEvalReflectionRequest,
+  PromptEvalReflectionResult,
+  PromptEvalReflectionStep,
+  PromptEvalSignal,
+  PromptEvalSignalsResult,
+  PromptEvalSignalKind,
+  PromptEvalSplit,
   PromptCandidateScores,
   PromptCandidatesRequest,
   PromptCandidatesResult,
@@ -61,6 +83,10 @@ export type {
   PromptInterviewResult,
   PromptLibraryDeleteRequest,
   PromptLibraryEntry,
+  PromptLibraryExport,
+  PromptLibraryImportRequest,
+  PromptLibraryImportResult,
+  PromptLibraryRestoreRequest,
   PromptLibrarySaveRequest,
   PromptMetricKind,
   PromptMetricReportRequest,

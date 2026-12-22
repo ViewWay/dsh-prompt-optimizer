@@ -65,7 +65,7 @@ dsh plugin --profile web add packages/bundle/yimiliya-dsh-prompt-optimizer-bundl
 
 ## What you get
 
-### Role library — 168 roles, recommended before every rewrite
+### Role library — 169 roles, recommended before every rewrite
 
 `<slug>.md` files ship inside the package and are used whenever `rolesDir` is unset: list roles on demand, recommend by draft, re-run with an explicit role, and set a default role in the settings page. **Output language follows the agent UI language** — a Chinese interface yields Chinese prompts, English yields English, while code identifiers, paths and commands stay verbatim.
 
@@ -116,6 +116,26 @@ Every applied result is remembered as a same-domain precedent (best 3 per domain
 ### Evidence pack — does optimization actually help on this route?
 
 A bundled set of 12 fuzzy drafts covers six domains. The context-checkup panel runs six samples by default, one per domain, and lets users select all 12; raw and rewritten drafts alternate A/B positions to reduce fixed-position bias. The current route's model still judges the pair, so this is a local diagnostic signal, not independent quality proof.
+
+### Own evaluation dataset — your cases, your splits
+
+The checkup panel hosts a user-authored case library partitioned into optimization, validation, and test splits. Each case carries contains/not-contains assertions; three evaluators record scored signals: deterministic assertion runs, a model prompt-quality judge (candidate versus the case's baseline), and your own 0–100 human scores.
+
+### Feedback-driven evolution — rewrites guided by your failures
+
+One trigger evolves a candidate against the optimization split only: each round scores every case, feeds the concrete failures back into a reflection rewrite, and keeps the candidate only on strict improvement. The validation split runs deterministic checks after the loop and never influences it, with hard budgets (1–8 rounds, 1–40 model calls) and a stated stop reason.
+
+### Model matrix — compare routes on real outputs
+
+Pick up to eight provider/model routes and run the validation and test cases against each; every row records the real model output, assertion verdicts, tokens, and duration under a hard call budget (the result reports requested versus executed calls). The context checkup resolves each route's context window up front so you can see remaining capacity before spending calls.
+
+### Review calibration — when you and the model disagree
+
+For every case the panel keeps the latest signal per evaluator. When your human score and the model judge diverge by 20+ points it flags the case for re-review, and a candidate whose faithfulness score drops below 7 carries a warning that critical constraints of the draft may not have survived the rewrite.
+
+### Version lineage — the library keeps every version
+
+Saved prompts form parent/child lineages. Re-optimizing a library entry extends its lineage automatically; the library panel shows each version's depth, diffs it against its parent line by line, restores any older version as a new head, and imports or exports the whole library as one portable JSON document (validated, id-remapped, and rolled back cleanly on storage failure).
 
 ### Acceptance-first mode — pin the observable definition of done
 

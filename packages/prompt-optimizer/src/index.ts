@@ -47,16 +47,37 @@ import type {
   PromptContextFixKind,
   PromptContextFixRequest,
   PromptContextFixResult,
+  PromptContextRouteBudget,
   PromptDistillRequest,
   PromptDistillResult,
   PromptEvalRunRequest,
   PromptEvalRunResult,
   PromptEvalSampleOutcome,
+  PromptEvalCase,
+  PromptEvalCaseDeleteRequest,
+  PromptEvalCaseSaveRequest,
+  PromptEvalDataset,
+  PromptEvalDeterministicRequest,
+  PromptEvalHumanSignalRequest,
+  PromptEvalModelRequest,
+  PromptEvalMatrixRequest,
+  PromptEvalMatrixResult,
+  PromptEvalMatrixRow,
+  PromptEvalReflectionRequest,
+  PromptEvalReflectionResult,
+  PromptEvalReflectionStep,
+  PromptEvalSignal,
+  PromptEvalSignalsResult,
+  PromptEvalSplit,
   PromptClarification,
   PromptInterviewRequest,
   PromptInterviewResult,
   PromptLibraryDeleteRequest,
   PromptLibraryEntry,
+  PromptLibraryExport,
+  PromptLibraryImportRequest,
+  PromptLibraryImportResult,
+  PromptLibraryRestoreRequest,
   PromptLibrarySaveRequest,
   PromptMetricKind,
   PromptMetricReportRequest,
@@ -104,6 +125,8 @@ import {
   skillMergeUserInput,
   roleEvolutionSystemPrompt,
   roleEvolutionUserInput,
+  reflectionSystemPrompt,
+  reflectionUserInput,
   SKILL_NAME_PATTERN,
 } from './meta-prompt.ts'
 import type { PromptRoleRef, RoundConditioning } from './meta-prompt.ts'
@@ -111,7 +134,7 @@ import { recommendRoles as rankRoles } from './recommend.ts'
 import { classifyModelTier, declineToOptimize } from './model-tier.ts'
 import { analyzeSections, analyzeSkills, estimateTokens } from './context-check.ts'
 import { isWithin, nearestExistingFile, plainMergeText, referenceOfDetail, splitPairSubject, stripReference } from './context-fix.ts'
-import { EVAL_MAX_SAMPLES, evaluationPair, selectEvalSamples } from './eval-pack.ts'
+import { EVAL_MAX_SAMPLES, evaluateAssertions, evaluationPair, selectEvalSamples } from './eval-pack.ts'
 import { enrichSkillHint, MAX_DETAIL_HINTS, selectSkillHints } from './skills.ts'
 import type { SkillHint } from './skills.ts'
 import { screenVerifyCommand } from './verify-policy.ts'
@@ -450,6 +473,12 @@ const LIBRARY_TITLE_MAX_CHARS = 120
 const LIBRARY_TEXT_MAX_BYTES = 64 * 1024
 /** Most recent entries {@link PromptOptimizer.listPrompts} returns. */
 const LIBRARY_MAX_ENTRIES = 100
+/** User evaluation cases retained per dataset. */
+const EVAL_CASE_MAX_ENTRIES = 2_000
+/** Maximum assertion count per evaluation case. */
+const EVAL_ASSERTION_MAX_COUNT = 40
+/** Maximum bytes in one case prompt or assertion value. */
+const EVAL_CASE_MAX_BYTES = 64 * 1024
 /** Most rejected earlier results one optimize request may replay. */
 const MAX_PREVIOUS_ATTEMPTS = 5
 /** Most interview answers one optimize request may carry. */
@@ -513,6 +542,13 @@ interface LibraryRow {
   text: string
   createdAt: string
   sourceSessionId: string
+  promptId?: string | undefined
+  parentVersionId?: string | undefined
+  restoredFromVersionId?: string | undefined
+  provider?: string | undefined
+  model?: string | undefined
+  tier?: ModelTier | undefined
+  target?: PromptOptimizeTarget | undefined
 }
 
 /** Persisted metric row; the storage schema validates this plain shape. */
@@ -610,6 +646,49 @@ const libraryDomainSpec = defineDomain({
       text: zod.string(),
       createdAt: zod.string(),
       sourceSessionId: zod.string(),
+      promptId: zod.string().optional(),
+      parentVersionId: zod.string().optional(),
+      restoredFromVersionId: zod.string().optional(),
+      provider: zod.string().optional(),
+      model: zod.string().optional(),
+      tier: zod.enum(['reasoning', 'local-small', 'standard']).optional(),
+      target: zod.enum(['draft', 'system']).optional(),
+    })),
+  },
+})
+
+/** Persisted user-authored evaluation case row. */
+interface EvalCaseRow extends PromptEvalCase {}
+
+/** Persisted user evaluation signal row. */
+interface EvalSignalRow extends PromptEvalSignal {}
+
+/** User cases and evaluator signals stay separate from the built-in evidence pack. */
+const evalDatasetDomainSpec = defineDomain({
+  name: 'prompt_optimizer_eval_dataset',
+  version: 1,
+  tables: {
+    cases: domainTable<string, EvalCaseRow>(zod.object({
+      id: zod.string(),
+      title: zod.string(),
+      prompt: zod.string(),
+      split: zod.enum(['optimization', 'validation', 'test']),
+      assertions: zod.array(zod.object({ kind: zod.enum(['contains', 'not-contains']), value: zod.string() })),
+      createdAt: zod.string(),
+      updatedAt: zod.string(),
+    })),
+    signals: domainTable<string, EvalSignalRow>(zod.object({
+      id: zod.string(),
+      caseId: zod.string(),
+      promptVersionId: zod.string().optional(),
+      kind: zod.enum(['deterministic', 'human', 'model-prompt-quality']),
+      split: zod.enum(['optimization', 'validation', 'test']),
+      passed: zod.boolean().optional(),
+      score: zod.number().optional(),
+      note: zod.string().optional(),
+      provider: zod.string().optional(),
+      model: zod.string().optional(),
+      createdAt: zod.string(),
     })),
   },
 })
@@ -1592,6 +1671,321 @@ export default class PromptOptimizer extends Service {
     }
   }
 
+  /** List user-authored cases and their partition counts. */
+  async listEvalCases(signal: AbortSignal): Promise<PromptEvalDataset> {
+    signal.throwIfAborted()
+    const rows = [...(await this.openEvalDataset()).table('cases').entries()].map(([, row]) => row)
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+      .slice(0, EVAL_CASE_MAX_ENTRIES)
+    const counts: Record<PromptEvalSplit, number> = { optimization: 0, validation: 0, test: 0 }
+    for (const row of rows) counts[row.split] += 1
+    return { cases: rows, counts }
+  }
+
+  /** Add or update one user-authored evaluation case. */
+  async saveEvalCase(request: PromptEvalCaseSaveRequest, signal: AbortSignal): Promise<PromptEvalCase> {
+    signal.throwIfAborted()
+    const title = request.title.trim()
+    const prompt = request.prompt.trim()
+    if (title === '' || prompt === '') fail('PROMPT_OPTIMIZER_BAD_EVAL_CASE', 'prompt-optimizer: evaluation cases need a title and prompt')
+    if (!['optimization', 'validation', 'test'].includes(request.split)) fail('PROMPT_OPTIMIZER_BAD_EVAL_CASE', 'prompt-optimizer: unknown evaluation split')
+    if (Buffer.byteLength(prompt, 'utf8') > EVAL_CASE_MAX_BYTES) fail('PROMPT_OPTIMIZER_BAD_EVAL_CASE', 'prompt-optimizer: evaluation case prompt is too large')
+    const assertions = request.assertions ?? []
+    if (assertions.length > EVAL_ASSERTION_MAX_COUNT) fail('PROMPT_OPTIMIZER_BAD_EVAL_CASE', 'prompt-optimizer: too many evaluation assertions')
+    if (assertions.some(assertion => !['contains', 'not-contains'].includes(assertion.kind) || assertion.value.trim() === '' || Buffer.byteLength(assertion.value, 'utf8') > EVAL_CASE_MAX_BYTES)) {
+      fail('PROMPT_OPTIMIZER_BAD_EVAL_CASE', 'prompt-optimizer: every assertion needs a supported kind and a bounded non-empty value')
+    }
+    const table = (await this.openEvalDataset()).table('cases')
+    const id = request.id?.trim() || randomUUID()
+    const previous = table.get(id)
+    if (request.id !== undefined && previous === undefined) fail('PROMPT_OPTIMIZER_EVAL_CASE_NOT_FOUND', `prompt-optimizer: no evaluation case carries id "${request.id}"`)
+    if (previous === undefined && table.size >= EVAL_CASE_MAX_ENTRIES) fail('PROMPT_OPTIMIZER_EVAL_DATASET_FULL', 'prompt-optimizer: evaluation dataset is full')
+    const now = new Date().toISOString()
+    const entry: PromptEvalCase = {
+      id, title, prompt, split: request.split, assertions: [...assertions],
+      createdAt: previous?.createdAt ?? now, updatedAt: now,
+    }
+    await table.put(id, entry)
+    signal.throwIfAborted()
+    return entry
+  }
+
+  /** Remove one user-authored evaluation case and its evaluator results. */
+  async deleteEvalCase(request: PromptEvalCaseDeleteRequest, signal: AbortSignal): Promise<void> {
+    signal.throwIfAborted()
+    const domain = await this.openEvalDataset()
+    const removed = await domain.table('cases').delete(request.id)
+    if (!removed) fail('PROMPT_OPTIMIZER_EVAL_CASE_NOT_FOUND', `prompt-optimizer: no evaluation case carries id "${request.id}"`)
+    for (const [id, signalRow] of domain.table('signals').entries()) {
+      if (signalRow.caseId === request.id) await domain.table('signals').delete(id)
+    }
+    signal.throwIfAborted()
+  }
+
+  /** Run configured deterministic assertions against a prompt and persist the result. */
+  async runDeterministicEval(request: PromptEvalDeterministicRequest, signal: AbortSignal): Promise<PromptEvalSignal> {
+    signal.throwIfAborted()
+    const domain = await this.openEvalDataset()
+    const sample = domain.table('cases').get(request.caseId)
+    if (sample === undefined) fail('PROMPT_OPTIMIZER_EVAL_CASE_NOT_FOUND', `prompt-optimizer: no evaluation case carries id "${request.caseId}"`)
+    if (request.candidatePrompt.trim() === '' || Buffer.byteLength(request.candidatePrompt, 'utf8') > EVAL_CASE_MAX_BYTES) {
+      fail('PROMPT_OPTIMIZER_BAD_EVAL_CASE', 'prompt-optimizer: evaluated prompt must be non-empty and within the size cap')
+    }
+    const result = evaluateAssertions(sample.assertions, request.candidatePrompt)
+    return this.storeEvalSignal({
+      caseId: sample.id,
+      ...(request.promptVersionId !== undefined ? { promptVersionId: request.promptVersionId } : {}),
+      kind: 'deterministic', split: sample.split, passed: result.passed,
+      ...(result.totalAssertions > 0 ? { score: Math.round(result.passedAssertions / result.totalAssertions * 100) } : {}),
+      ...(result.failed.length > 0 ? { note: result.failed.join('\n') } : {}),
+    }, signal)
+  }
+
+  /** Compare one candidate with its original case using the model prompt-quality judge. */
+  async runPromptQualityEval(request: PromptEvalModelRequest, signal: AbortSignal): Promise<PromptEvalSignal> {
+    signal.throwIfAborted()
+    const domain = await this.openEvalDataset()
+    const sample = domain.table('cases').get(request.caseId)
+    if (sample === undefined) fail('PROMPT_OPTIMIZER_EVAL_CASE_NOT_FOUND', `prompt-optimizer: no evaluation case carries id "${request.caseId}"`)
+    if (request.candidatePrompt.trim() === '' || Buffer.byteLength(request.candidatePrompt, 'utf8') > EVAL_CASE_MAX_BYTES) {
+      fail('PROMPT_OPTIMIZER_BAD_EVAL_CASE', 'prompt-optimizer: candidate prompt must be non-empty and within the size cap')
+    }
+    const session = this.ctx.sessions.get(request.sessionId)
+    const route = resolveRoute(this.ctx, this.config, session, defaultModelRoute(this.ctx))
+    const tier = classifyModelTier(route.provider, route.model)
+    const pair = evaluationPair(0, sample.prompt, request.candidatePrompt)
+    const judge = await this.dispatchRound(session, {
+      route, target: 'draft', round: 1, system: judgeSystemPrompt(),
+      input: judgeUserInput(sample.prompt, [], pair.candidates),
+      inputBytes: Buffer.byteLength(sample.prompt, 'utf8') + Buffer.byteLength(request.candidatePrompt, 'utf8'),
+      previousAttempts: [], sessionId: request.sessionId, role: undefined, skillsHinted: 0,
+      language: undefined, direction: undefined, tier, clarifications: 0, judge: true,
+    }, signal)
+    const result = parseJudgeResponse(judge.parsed.optimizedText, ['A', 'B'])
+    const totalOf = (scores: { faithfulness: number; completeness: number; clarity: number } | undefined): number | undefined =>
+      scores === undefined ? undefined : scores.faithfulness + scores.completeness + scores.clarity
+    const baseline = totalOf(result.scores.find(item => item.label === pair.rawLabel)?.scores)
+    const candidate = totalOf(result.scores.find(item => item.label === pair.optimizedLabel)?.scores)
+    if (candidate === undefined) fail('PROMPT_OPTIMIZER_BAD_EVAL_JUDGMENT', 'prompt-optimizer: the model did not return a readable candidate score')
+    const signalRow = await this.storeEvalSignal({
+      caseId: sample.id,
+      ...(request.promptVersionId !== undefined ? { promptVersionId: request.promptVersionId } : {}),
+      kind: 'model-prompt-quality',
+      split: sample.split,
+      score: Math.round(candidate / 30 * 100),
+      ...(baseline !== undefined ? { passed: candidate > baseline } : {}),
+      provider: route.provider,
+      model: route.model,
+    }, signal)
+    return signalRow
+  }
+
+  /** Compare real task outputs across explicit provider/model routes under a hard call budget. */
+  async runEvalMatrix(request: PromptEvalMatrixRequest, signal: AbortSignal): Promise<PromptEvalMatrixResult> {
+    signal.throwIfAborted()
+    const repetitions = request.repetitions ?? 1
+    if (request.routes.length < 1 || request.routes.length > 8 || request.caseIds.length < 1 || request.caseIds.length > 200
+      || !Number.isInteger(repetitions) || repetitions < 1 || repetitions > 5
+      || !Number.isInteger(request.maxCalls) || request.maxCalls < 1 || request.maxCalls > 200
+      || (request.maxOutputTokens !== undefined && (!Number.isInteger(request.maxOutputTokens) || request.maxOutputTokens < 1 || request.maxOutputTokens > this.config.maxOutputTokens))) {
+      fail('PROMPT_OPTIMIZER_BAD_EVAL_BUDGET', 'prompt-optimizer: matrix routes, cases, repetitions, call budget, or output-token cap are outside supported bounds')
+    }
+    if (request.candidatePrompt.trim() === '' || Buffer.byteLength(request.candidatePrompt, 'utf8') > EVAL_CASE_MAX_BYTES) {
+      fail('PROMPT_OPTIMIZER_BAD_EVAL_CASE', 'prompt-optimizer: matrix candidate prompt must be non-empty and within the size cap')
+    }
+    const uniqueRoutes = new Set(request.routes.map(route => `${route.provider}\u0000${route.model}`))
+    if (uniqueRoutes.size !== request.routes.length || request.routes.some(route => route.provider.trim() === '' || route.model.trim() === '')) {
+      fail('PROMPT_OPTIMIZER_BAD_EVAL_ROUTE', 'prompt-optimizer: matrix routes must be non-empty and unique')
+    }
+    const domain = await this.openEvalDataset()
+    const cases = request.caseIds.map(id => {
+      const sample = domain.table('cases').get(id)
+      if (sample === undefined) fail('PROMPT_OPTIMIZER_EVAL_CASE_NOT_FOUND', `prompt-optimizer: no evaluation case carries id "${id}"`)
+      if (sample.split === 'optimization') fail('PROMPT_OPTIMIZER_BAD_EVAL_CASE', 'prompt-optimizer: model matrix accepts validation and test cases only')
+      return sample
+    })
+    const requestedCalls = cases.length * request.routes.length * repetitions
+    const rows: PromptEvalMatrixRow[] = []
+    let calls = 0
+    const maxTokens = request.maxOutputTokens ?? this.config.maxOutputTokens
+    for (const sample of cases) {
+      for (const route of request.routes) {
+        for (let repetition = 1; repetition <= repetitions; repetition += 1) {
+          signal.throwIfAborted()
+          if (calls >= request.maxCalls) return { rows, calls, requestedCalls }
+          const started = Date.now()
+          calls += 1
+          try {
+            using callDeadline = deadline(signal, this.config.timeoutMs, 'PROMPT_OPTIMIZER_TIMEOUT')
+            const prepared = await this.ctx.llm.prepareCall({ provider: route.provider, model: route.model, maxTokens }, callDeadline.signal)
+            const messages: Message[] = [createUserMessage({ content: [{ type: 'text', text: sample.prompt }], source: { kind: 'dsh-prompt-optimizer' } })]
+            const assembler = new BlockAssembler()
+            for await (const chunk of prepared.stream({
+              ...prepared.config, messages, system: request.candidatePrompt, sessionId: request.sessionId, signal: callDeadline.signal,
+            })) {
+              callDeadline.signal.throwIfAborted()
+              assembler.push(chunk)
+            }
+            callDeadline.signal.throwIfAborted()
+            const finish = assembler.finish
+            if (finish.kind !== 'stop' && finish.kind !== 'max-tokens') throw new Error(`model ended with ${finish.kind}`)
+            const output = responseText(assembler.blocks()).slice(0, EVAL_CASE_MAX_BYTES)
+            const checked = evaluateAssertions(sample.assertions, output)
+            rows.push({
+              caseId: sample.id, route, repetition, status: 'ok', output,
+              passedAssertions: checked.passedAssertions, totalAssertions: checked.totalAssertions,
+              durationMs: Date.now() - started,
+              ...(assembler.usage?.inputTokens !== undefined ? { inputTokens: assembler.usage.inputTokens } : {}),
+              ...(assembler.usage?.outputTokens !== undefined ? { outputTokens: assembler.usage.outputTokens } : {}),
+            })
+          } catch (error) {
+            signal.throwIfAborted()
+            rows.push({ caseId: sample.id, route, repetition, status: 'failed', error: error instanceof Error ? error.message : String(error), durationMs: Date.now() - started })
+          }
+        }
+      }
+    }
+    return { rows, calls, requestedCalls }
+  }
+
+  /** Evolve a prompt from optimization-set failures under explicit round and call budgets. */
+  async evolveFromEval(request: PromptEvalReflectionRequest, signal: AbortSignal): Promise<PromptEvalReflectionResult> {
+    signal.throwIfAborted()
+    const maxRounds = request.maxRounds ?? 3
+    const maxCalls = request.maxCalls ?? 12
+    if (!Number.isInteger(maxRounds) || maxRounds < 1 || maxRounds > 8 || !Number.isInteger(maxCalls) || maxCalls < 1 || maxCalls > 40) {
+      fail('PROMPT_OPTIMIZER_BAD_EVAL_BUDGET', 'prompt-optimizer: reflection budgets must be 1–8 rounds and 1–40 model calls')
+    }
+    if (request.candidatePrompt.trim() === '' || Buffer.byteLength(request.candidatePrompt, 'utf8') > EVAL_CASE_MAX_BYTES) {
+      fail('PROMPT_OPTIMIZER_BAD_EVAL_CASE', 'prompt-optimizer: reflection candidate must be non-empty and within the size cap')
+    }
+    const dataset = await this.openEvalDataset()
+    const cases = [...dataset.table('cases').entries()].map(([, sample]) => sample).filter(sample => sample.split === 'optimization')
+    if (cases.length === 0) {
+      return { candidatePrompt: request.candidatePrompt, steps: [], calls: 0, stoppedBy: 'no-optimization-cases', validationSignals: [] }
+    }
+    const session = this.ctx.sessions.get(request.sessionId)
+    const route = resolveRoute(this.ctx, this.config, session, defaultModelRoute(this.ctx))
+    const tier = classifyModelTier(route.provider, route.model)
+    const steps: PromptEvalReflectionStep[] = []
+    let candidatePrompt = request.candidatePrompt
+    let calls = 0
+    let stoppedBy: PromptEvalReflectionResult['stoppedBy'] = 'max-rounds'
+    const score = async (text: string, round: number): Promise<{ failed: string[]; improved: number }> => {
+      const failed: string[] = []
+      let improved = 0
+      for (const sample of cases) {
+        signal.throwIfAborted()
+        if (sample.assertions.length > 0) {
+          const deterministic = evaluateAssertions(sample.assertions, text)
+          await this.storeEvalSignal({
+            caseId: sample.id, promptVersionId: `reflection-${round}`, kind: 'deterministic', split: sample.split,
+            passed: deterministic.passed,
+            score: Math.round(deterministic.passedAssertions / Math.max(1, deterministic.totalAssertions) * 100),
+            ...(deterministic.failed.length > 0 ? { note: deterministic.failed.join('\n') } : {}),
+          }, signal)
+          if (deterministic.passed) improved += 1
+          else failed.push(`${sample.id}: ${deterministic.failed.join(', ')}`)
+        } else {
+          if (calls >= maxCalls) break
+          const judged = await this.runPromptQualityEval({ sessionId: request.sessionId, caseId: sample.id, candidatePrompt: text, promptVersionId: `reflection-${round}` }, signal)
+          calls += 1
+          if (judged.passed === true) improved += 1
+          else failed.push(`${sample.id}: candidate prompt-quality score ${String(judged.score ?? 0)} did not beat baseline`)
+        }
+      }
+      return { failed, improved }
+    }
+    let evaluated = await score(candidatePrompt, 0)
+    for (let round = 1; round <= maxRounds; round += 1) {
+      signal.throwIfAborted()
+      if (evaluated.failed.length === 0) { stoppedBy = 'all-passed'; break }
+      if (calls >= maxCalls) { stoppedBy = 'max-calls'; break }
+      const failedCases = cases.filter(sample => evaluated.failed.some(item => item.startsWith(`${sample.id}:`)))
+        .map(sample => ({
+          id: sample.id,
+          title: sample.title,
+          prompt: sample.prompt,
+          failures: sample.assertions.length > 0
+            ? evaluateAssertions(sample.assertions, candidatePrompt).failed
+            : [evaluated.failed.find(item => item.startsWith(`${sample.id}:`)) ?? 'model judge failure'],
+        }))
+      const rewritten = await this.dispatchRound(session, {
+        route, target: 'draft', round, system: reflectionSystemPrompt(),
+        input: reflectionUserInput(candidatePrompt, failedCases),
+        inputBytes: Buffer.byteLength(candidatePrompt, 'utf8') + failedCases.reduce((total, item) => total + Buffer.byteLength(item.prompt, 'utf8'), 0),
+        previousAttempts: steps.map(step => step.candidate), sessionId: request.sessionId,
+        role: undefined, skillsHinted: 0, language: undefined,
+        direction: request.direction ?? 'acceptance', tier, clarifications: 0, judge: false,
+      }, signal)
+      calls += 1
+      if (rewritten.parsed.optimizedText === candidatePrompt) {
+        stoppedBy = 'no-improvement'
+        break
+      }
+      const next = await score(rewritten.parsed.optimizedText, round)
+      steps.push({ round, parent: candidatePrompt, candidate: rewritten.parsed.optimizedText, failedCaseIds: failedCases.map(item => item.id), improved: next.improved })
+      if (next.improved <= evaluated.improved) {
+        stoppedBy = 'no-improvement'
+        break
+      }
+      candidatePrompt = rewritten.parsed.optimizedText
+      evaluated = next
+      if (round === maxRounds) stoppedBy = 'max-rounds'
+    }
+    const validationCases = [...dataset.table('cases').entries()].map(([, sample]) => sample).filter(sample => sample.split === 'validation')
+    const validationSignals: PromptEvalSignal[] = []
+    for (const sample of validationCases) {
+      signal.throwIfAborted()
+      if (sample.assertions.length === 0) continue
+      const result = evaluateAssertions(sample.assertions, candidatePrompt)
+      validationSignals.push(await this.storeEvalSignal({
+        caseId: sample.id, promptVersionId: 'reflection-final', kind: 'deterministic', split: sample.split,
+        passed: result.passed, score: Math.round(result.passedAssertions / Math.max(1, result.totalAssertions) * 100),
+        ...(result.failed.length > 0 ? { note: result.failed.join('\n') } : {}),
+      }, signal))
+    }
+    return { candidatePrompt, steps, calls, stoppedBy, validationSignals }
+  }
+
+  /** Record one manual judgment for a user evaluation case. */
+  async reportEvalHumanSignal(request: PromptEvalHumanSignalRequest, signal: AbortSignal): Promise<PromptEvalSignal> {
+    signal.throwIfAborted()
+    if (!Number.isInteger(request.score) || request.score < 0 || request.score > 100) {
+      fail('PROMPT_OPTIMIZER_BAD_EVAL_SCORE', 'prompt-optimizer: human evaluation score must be an integer from 0 to 100')
+    }
+    if (request.note !== undefined && Buffer.byteLength(request.note, 'utf8') > EVAL_CASE_MAX_BYTES) {
+      fail('PROMPT_OPTIMIZER_BAD_EVAL_SCORE', 'prompt-optimizer: human evaluation note is too large')
+    }
+    if ((await this.openEvalDataset()).table('cases').get(request.caseId) === undefined) {
+      fail('PROMPT_OPTIMIZER_EVAL_CASE_NOT_FOUND', `prompt-optimizer: no evaluation case carries id "${request.caseId}"`)
+    }
+    return this.storeEvalSignal({
+      caseId: request.caseId,
+      ...(request.promptVersionId !== undefined ? { promptVersionId: request.promptVersionId } : {}),
+      kind: 'human', score: request.score,
+      split: (await this.openEvalDataset()).table('cases').get(request.caseId)!.split,
+      ...(request.passed !== undefined ? { passed: request.passed } : {}),
+      ...(request.note !== undefined ? { note: request.note } : {}),
+    }, signal)
+  }
+
+  /** List persisted user evaluation signals, newest first. */
+  async listEvalSignals(signal: AbortSignal): Promise<PromptEvalSignalsResult> {
+    signal.throwIfAborted()
+    const signals = [...(await this.openEvalDataset()).table('signals').entries()].map(([, row]) => row)
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      .slice(0, EVAL_CASE_MAX_ENTRIES * 3)
+    return { signals }
+  }
+
+  private async storeEvalSignal(signalRow: Omit<PromptEvalSignal, 'id' | 'createdAt'>, signal: AbortSignal): Promise<PromptEvalSignal> {
+    signal.throwIfAborted()
+    const row: PromptEvalSignal = { id: randomUUID(), ...signalRow, createdAt: new Date().toISOString() }
+    await (await this.openEvalDataset()).table('signals').put(row.id, row)
+    return row
+  }
+
   /**
    * Interview the user about one draft: one auxiliary round that turns the
    * draft's ambiguity into at most three clickable clarifying questions,
@@ -1786,16 +2180,47 @@ export default class PromptOptimizer extends Service {
     if (Buffer.byteLength(request.text, 'utf8') > LIBRARY_TEXT_MAX_BYTES) {
       fail('PROMPT_OPTIMIZER_TEXT_TOO_LARGE', `prompt-optimizer: library text exceeds ${String(LIBRARY_TEXT_MAX_BYTES)} bytes`)
     }
+    if ((request.provider === undefined) !== (request.model === undefined)) {
+      fail('PROMPT_OPTIMIZER_BAD_LIBRARY_ROUTE', 'prompt-optimizer: library version provider and model must be supplied together')
+    }
+    if (request.promptId !== undefined && request.promptId.trim() === '') {
+      fail('PROMPT_OPTIMIZER_BAD_LIBRARY_ID', 'prompt-optimizer: logical prompt id cannot be empty')
+    }
+    const domain = await this.openLibrary()
+    const table = domain.table('prompts')
+    const parent = request.parentVersionId === undefined ? undefined : table.get(request.parentVersionId)
+    if (request.parentVersionId !== undefined && parent === undefined) {
+      fail('PROMPT_OPTIMIZER_LIBRARY_VERSION_NOT_FOUND', `prompt-optimizer: no parent version carries id "${request.parentVersionId}"`)
+    }
+    if (parent !== undefined && request.promptId !== undefined && (parent.promptId ?? parent.id) !== request.promptId) {
+      fail('PROMPT_OPTIMIZER_LIBRARY_LINEAGE_MISMATCH', 'prompt-optimizer: a version parent must belong to the same prompt lineage')
+    }
+    const promptId = request.promptId ?? parent?.promptId ?? parent?.id ?? randomUUID()
+    // An explicit promptId without a parent continues that lineage: the new version
+    // becomes a child of its current head, so library-originated re-optimizations
+    // extend the chain instead of forking a parentless sibling.
+    let lineageHead: LibraryRow | undefined
+    if (request.promptId !== undefined && parent === undefined) {
+      for (const [, row] of table.entries()) {
+        if ((row.promptId ?? row.id) !== promptId) continue
+        if (lineageHead === undefined || row.createdAt >= lineageHead.createdAt) lineageHead = row
+      }
+    }
+    const parentId = parent?.id ?? lineageHead?.id
     const entry: PromptLibraryEntry = {
       id: randomUUID(),
       title,
       text: request.text,
       createdAt: new Date().toISOString(),
       sourceSessionId: request.sessionId,
+      promptId,
+      ...(parentId !== undefined ? { parentVersionId: parentId } : {}),
+      ...(request.provider !== undefined ? { provider: request.provider } : {}),
+      ...(request.model !== undefined ? { model: request.model } : {}),
+      ...(request.tier !== undefined ? { tier: request.tier } : {}),
+      ...(request.target !== undefined ? { target: request.target } : {}),
     }
-    const domain = await this.openLibrary()
-    const { sourceSessionId, ...rest } = entry
-    await domain.table('prompts').put(entry.id, { ...rest, sourceSessionId })
+    await table.put(entry.id, entry)
     signal.throwIfAborted()
     return entry
   }
@@ -1813,6 +2238,101 @@ export default class PromptOptimizer extends Service {
       .map(([, row]) => ({ ...row, sourceSessionId: row.sourceSessionId as SessionId }))
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
       .slice(0, LIBRARY_MAX_ENTRIES)
+  }
+
+  /** Restore an older version as a new child of the current lineage head. */
+  async restorePrompt(request: PromptLibraryRestoreRequest, signal: AbortSignal): Promise<PromptLibraryEntry> {
+    signal.throwIfAborted()
+    const table = (await this.openLibrary()).table('prompts')
+    const selected = table.get(request.versionId)
+    if (selected === undefined) fail('PROMPT_OPTIMIZER_LIBRARY_VERSION_NOT_FOUND', `prompt-optimizer: no version carries id "${request.versionId}"`)
+    const promptId = selected.promptId ?? selected.id
+    // A single `>=` pass keeps the lineage head deterministic when versions share one
+    // creation millisecond: the later-inserted row wins the tie.
+    let parent: LibraryRow | undefined
+    for (const [, row] of table.entries()) {
+      if ((row.promptId ?? row.id) !== promptId) continue
+      if (parent === undefined || row.createdAt >= parent.createdAt) parent = row
+    }
+    const parentVersion = parent!
+    const restored: PromptLibraryEntry = {
+      id: randomUUID(), title: selected.title, text: selected.text, createdAt: new Date().toISOString(),
+      sourceSessionId: request.sessionId, promptId, parentVersionId: parentVersion.id, restoredFromVersionId: selected.id,
+      ...(selected.provider !== undefined ? { provider: selected.provider } : {}),
+      ...(selected.model !== undefined ? { model: selected.model } : {}),
+      ...(selected.tier !== undefined ? { tier: selected.tier } : {}),
+      ...(selected.target !== undefined ? { target: selected.target } : {}),
+    }
+    await table.put(restored.id, restored)
+    signal.throwIfAborted()
+    return restored
+  }
+
+  /** Export a canonical portable snapshot of the prompt library. */
+  async exportPromptLibrary(signal: AbortSignal): Promise<PromptLibraryExport> {
+    signal.throwIfAborted()
+    const entries = await this.listPrompts(signal)
+    return { format: 'dsh-prompt-library', schemaVersion: 1, entries: [...entries].sort((left, right) => left.id.localeCompare(right.id)) }
+  }
+
+  /** Validate a complete portable snapshot before writing and compensate on storage failure. */
+  async importPromptLibrary(request: PromptLibraryImportRequest, signal: AbortSignal): Promise<PromptLibraryImportResult> {
+    signal.throwIfAborted()
+    if (Buffer.byteLength(request.payload, 'utf8') > 2_000_000) fail('PROMPT_OPTIMIZER_BAD_LIBRARY_IMPORT', 'prompt-optimizer: library import exceeds 2 MB')
+    let value: unknown
+    try { value = JSON.parse(request.payload) } catch { fail('PROMPT_OPTIMIZER_BAD_LIBRARY_IMPORT', 'prompt-optimizer: library import is not valid JSON') }
+    const parsed = zod.object({
+      format: zod.literal('dsh-prompt-library'), schemaVersion: zod.literal(1),
+      entries: zod.array(zod.object({
+        id: zod.string().min(1), title: zod.string().min(1), text: zod.string().min(1), createdAt: zod.string(), sourceSessionId: zod.string(),
+        promptId: zod.string().optional(), parentVersionId: zod.string().optional(), restoredFromVersionId: zod.string().optional(),
+        provider: zod.string().optional(), model: zod.string().optional(), tier: zod.enum(['reasoning', 'local-small', 'standard']).optional(), target: zod.enum(['draft', 'system']).optional(),
+      })).max(LIBRARY_MAX_ENTRIES),
+    }).safeParse(value)
+    if (!parsed.success) fail('PROMPT_OPTIMIZER_BAD_LIBRARY_IMPORT', 'prompt-optimizer: library import does not match the supported envelope')
+    const sourceEntries = parsed.data.entries
+    const sourceIds = new Set(sourceEntries.map(entry => entry.id))
+    if (sourceIds.size !== sourceEntries.length || sourceEntries.some(entry => entry.parentVersionId !== undefined && !sourceIds.has(entry.parentVersionId))) {
+      fail('PROMPT_OPTIMIZER_BAD_LIBRARY_IMPORT', 'prompt-optimizer: imported versions have duplicate ids or missing parents')
+    }
+    const byId = new Map(sourceEntries.map(entry => [entry.id, entry]))
+    for (const entry of sourceEntries) {
+      const visited = new Set<string>([entry.id])
+      let parentId = entry.parentVersionId
+      while (parentId !== undefined) {
+        if (visited.has(parentId)) fail('PROMPT_OPTIMIZER_BAD_LIBRARY_IMPORT', 'prompt-optimizer: imported version lineage contains a cycle')
+        visited.add(parentId)
+        parentId = byId.get(parentId)?.parentVersionId
+      }
+    }
+    const table = (await this.openLibrary()).table('prompts')
+    const idMap: Record<string, string> = {}
+    const promptMap = new Map<string, string>()
+    for (const entry of sourceEntries) {
+      idMap[entry.id] = randomUUID()
+      const sourcePromptId = entry.promptId ?? entry.id
+      if (!promptMap.has(sourcePromptId)) promptMap.set(sourcePromptId, randomUUID())
+    }
+    const imported: PromptLibraryEntry[] = sourceEntries.map(entry => ({
+      id: idMap[entry.id]!, title: entry.title, text: entry.text, createdAt: entry.createdAt, sourceSessionId: request.sessionId,
+      promptId: promptMap.get(entry.promptId ?? entry.id)!,
+      ...(entry.parentVersionId !== undefined ? { parentVersionId: idMap[entry.parentVersionId]! } : {}),
+      ...(entry.restoredFromVersionId !== undefined && idMap[entry.restoredFromVersionId] !== undefined ? { restoredFromVersionId: idMap[entry.restoredFromVersionId]! } : {}),
+      ...(entry.provider !== undefined ? { provider: entry.provider } : {}), ...(entry.model !== undefined ? { model: entry.model } : {}),
+      ...(entry.tier !== undefined ? { tier: entry.tier } : {}), ...(entry.target !== undefined ? { target: entry.target } : {}),
+    }))
+    const written: string[] = []
+    try {
+      for (const entry of imported) {
+        signal.throwIfAborted()
+        await table.put(entry.id, entry)
+        written.push(entry.id)
+      }
+    } catch (error) {
+      for (const id of written.reverse()) await table.delete(id).catch(() => false)
+      throw error
+    }
+    return { imported, idMap }
   }
 
   /**
@@ -2180,6 +2700,19 @@ export default class PromptOptimizer extends Service {
     }
     this.library ??= domains.open(libraryDomainSpec)
     return this.library
+  }
+
+  /** User evaluation dataset handle, opened once on first use. */
+  private evalDataset: Promise<Domain<typeof evalDatasetDomainSpec>> | undefined
+
+  /** Open the evaluation dataset domain once. */
+  private openEvalDataset(): Promise<Domain<typeof evalDatasetDomainSpec>> {
+    const domains = this.ctx.get('storageDomain')
+    if (domains === undefined) {
+      fail('PROMPT_OPTIMIZER_NO_EVAL_DATASET', 'prompt-optimizer: no storage-domain service is composed; add dsh-storage-domain to persist evaluation cases')
+    }
+    this.evalDataset ??= domains.open(evalDatasetDomainSpec)
+    return this.evalDataset
   }
 
   /** Metrics domain handle, opened once on first use. */
@@ -2638,10 +3171,29 @@ export default class PromptOptimizer extends Service {
       fail('PROMPT_OPTIMIZER_SESSION_UNAVAILABLE', 'prompt-optimizer: no live session backs this draft yet; send one message first')
     }
     const scanned = await this.scanContext(session, request.sessionId, signal)
+    const estimatedTokens = scanned.systemPrompt?.estimatedTokens ?? 0
+    const routeBudgets: PromptContextRouteBudget[] = []
+    for (const route of request.routes ?? []) {
+      signal.throwIfAborted()
+      try {
+        const info = await this.ctx.llm.resolveModelInfo(route.provider, route.model, signal)
+        const contextWindow = info.context?.contextWindow
+        routeBudgets.push({
+          provider: route.provider, model: route.model, estimatedTokens,
+          ...(contextWindow !== undefined ? { contextWindow, estimatedRemainingTokens: contextWindow - estimatedTokens } : {}),
+          status: contextWindow === undefined ? 'unknown' : 'known',
+        })
+      } catch {
+        // A single route's provider/model resolution failure degrades that row only.
+        signal.throwIfAborted()
+        routeBudgets.push({ provider: route.provider, model: route.model, estimatedTokens, status: 'failed' })
+      }
+    }
     return {
       ...(scanned.systemPrompt !== undefined ? { systemPrompt: scanned.systemPrompt } : {}),
       skills: scanned.skills,
       findings: scanned.findings,
+      ...(request.routes !== undefined ? { routeBudgets } : {}),
     }
   }
 

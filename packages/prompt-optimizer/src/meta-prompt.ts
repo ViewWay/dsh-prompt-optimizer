@@ -639,6 +639,34 @@ export function judgeUserInput(
   ].join('\n')
 }
 
+/** System prompt for a bounded, evaluation-feedback-driven prompt evolution round. */
+export function reflectionSystemPrompt(): string {
+  return [
+    'You improve a prompt using concrete evaluation failures. Preserve all valid requirements and literals.',
+    'Change only what the supplied failing cases and notes justify. Do not claim downstream task success.',
+    'Return a complete replacement prompt and a concise change list in the original prompt language.',
+    'Output the standard optimizer response envelope.',
+  ].join('\n')
+}
+
+/** Frame one candidate and its failed evaluation cases for a reflection round. */
+export function reflectionUserInput(candidate: string, failures: readonly { readonly title: string; readonly prompt: string; readonly failures: readonly string[] }[]): string {
+  return [
+    'Revise this candidate prompt using only the concrete failures below.',
+    '',
+    '--- current candidate ---',
+    candidate,
+    '',
+    '--- failed cases ---',
+    ...failures.flatMap((failure, index) => [
+      `Case ${index + 1}: ${failure.title}`,
+      failure.prompt,
+      failure.failures.length > 0 ? `Failed checks: ${failure.failures.join(' | ')}` : 'Prompt-quality judge preferred the baseline.',
+      '',
+    ]),
+  ].join('\n')
+}
+
 /** One parsed judge line: a labeled candidate's scores, clamped to 0–10 integers. */
 interface ParsedJudgeScore {
   readonly label: string

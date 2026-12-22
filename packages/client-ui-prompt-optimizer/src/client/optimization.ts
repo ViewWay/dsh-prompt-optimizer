@@ -9,7 +9,7 @@ import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client
 import type { SessionPendingInteractionBase } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { InputState } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { PromptCandidate, PromptClarification, PromptInterviewQuestion, PromptOptimizeDirection, PromptOptimizeResult } from '@yimiliya/dsh-prompt-optimizer/types'
+import type { PromptCandidate, PromptClarification, PromptInterviewQuestion, PromptOptimizeDirection, PromptOptimizeResult, PromptOptimizeTarget } from '@yimiliya/dsh-prompt-optimizer/types'
 
 /** Identity of one pending queue item the round may rewrite in place. */
 export type QueueItemId = InputState['queue'][number]['id']
@@ -26,6 +26,10 @@ export interface OptimizationState {
   readonly previousAttempts: readonly string[]
   /** Role slug styling the round; undefined for a generic rewrite. */
   readonly role: string | undefined
+  /** Round target the state's result was produced for; absent for the default draft target. */
+  readonly target?: PromptOptimizeTarget | undefined
+  /** Library prompt id the draft originated from; saving the result extends that lineage. */
+  readonly lineagePromptId?: string | undefined
   /** Direction the round pushed toward; absent for the plain rules. */
   readonly direction?: PromptOptimizeDirection | undefined
   /** Pending queue item the round rewrites in place; absent for a draft round. */

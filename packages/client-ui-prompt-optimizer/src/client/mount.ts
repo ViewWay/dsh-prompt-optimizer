@@ -17,6 +17,7 @@ import type {
   PromptContextFixResult,
   PromptDistillResult,
   PromptEvalRunResult,
+  PromptEvalRoute,
   PromptLibraryEntry,
   PromptMetricsSummary,
   PromptOptimizeDirection,
@@ -63,6 +64,8 @@ interface RoundRequest {
   readonly goalCriteria?: readonly string[] | undefined
   /** Pending queue item the round rewrites in place; absent for a draft round. */
   readonly queueItemId: QueueItemId | undefined
+  /** Library prompt id the draft originated from; saving the result extends that lineage. */
+  readonly lineagePromptId?: string | undefined
 }
 
 /**
@@ -204,7 +207,8 @@ function registerUi(ctx: Context): void {
     store.update((draft) => {
       draft[sessionId] = {
         phase: 'running', draft: state.draft, previousAttempts: state.previousAttempts, role: state.role,
-        direction: state.direction,
+        direction: state.direction, target: state.target,
+        ...(state.lineagePromptId !== undefined ? { lineagePromptId: state.lineagePromptId } : {}),
         ...(state.clarifications !== undefined && state.clarifications.length > 0 ? { clarifications: state.clarifications } : {}),
         ...(state.goalCriteria !== undefined && state.goalCriteria.length > 0 ? { goalCriteria: state.goalCriteria } : {}),
         ...(state.queueItemId !== undefined ? { queueItemId: state.queueItemId } : {}),
@@ -235,7 +239,7 @@ function registerUi(ctx: Context): void {
           draft[sessionId] = {
             // The resolved role (host defaultRole included) is what the round used.
             phase: 'ready', draft: state.draft, previousAttempts: state.previousAttempts, role: result.value.role,
-            direction: state.direction,
+            direction: state.direction, target: state.target,
             ...(state.clarifications !== undefined && state.clarifications.length > 0 ? { clarifications: state.clarifications } : {}),
             ...(state.goalCriteria !== undefined && state.goalCriteria.length > 0 ? { goalCriteria: state.goalCriteria } : {}),
             ...(state.queueItemId !== undefined ? { queueItemId: state.queueItemId } : {}),
@@ -248,7 +252,7 @@ function registerUi(ctx: Context): void {
         store.update((draft) => {
           draft[sessionId] = {
             phase: 'failed', draft: state.draft, previousAttempts: state.previousAttempts, role: state.role,
-            direction: state.direction,
+            direction: state.direction, target: state.target,
             ...(state.clarifications !== undefined && state.clarifications.length > 0 ? { clarifications: state.clarifications } : {}),
             ...(state.goalCriteria !== undefined && state.goalCriteria.length > 0 ? { goalCriteria: state.goalCriteria } : {}),
             ...(state.queueItemId !== undefined ? { queueItemId: state.queueItemId } : {}),
@@ -343,7 +347,7 @@ function registerUi(ctx: Context): void {
     rounds.set(sessionId, { controller })
     store.update((draft) => {
       draft[sessionId] = {
-        phase: 'interviewing', draft: base.draft, previousAttempts: base.previousAttempts, role: base.role,
+        phase: 'interviewing', draft: base.draft, previousAttempts: base.previousAttempts, role: base.role, target: base.target,
         direction: base.direction,
         ...(base.queueItemId !== undefined ? { queueItemId: base.queueItemId } : {}),
         ...(mode === 'goal' ? { interviewMode: 'goal' } : {}),
@@ -445,9 +449,12 @@ function registerUi(ctx: Context): void {
   }
 
   const actions = {
-    start: (sessionId: SessionId, text: string, apply: (text: string) => void, role?: string): void => {
+    start: (sessionId: SessionId, text: string, apply: (text: string) => void, role?: string, lineagePromptId?: string): void => {
       openPreview(sessionId)
-      runRound(sessionId, { draft: text, previousAttempts: [], apply, target: 'draft', role, direction: undefined, force: false, queueItemId: undefined })
+      runRound(sessionId, {
+        draft: text, previousAttempts: [], apply, target: 'draft', role, direction: undefined, force: false, queueItemId: undefined,
+        ...(lineagePromptId !== undefined ? { lineagePromptId } : {}),
+      })
     },
     startQueued: (sessionId: SessionId, itemId: QueueItemId, text: string, role?: string): void => {
       openPreview(sessionId)
@@ -621,8 +628,8 @@ function registerUi(ctx: Context): void {
     openContext: (sessionId: SessionId): void => {
       openContext(sessionId)
     },
-    contextCheck: async (sessionId: SessionId): Promise<PromptContextCheckResult> => {
-      const result = await ctx.remote.promptOptimizer.contextCheck({ sessionId }, new AbortController().signal)
+    contextCheck: async (sessionId: SessionId, routes?: readonly PromptEvalRoute[]): Promise<PromptContextCheckResult> => {
+      const result = await ctx.remote.promptOptimizer.contextCheck({ sessionId, ...(routes !== undefined ? { routes } : {}) }, new AbortController().signal)
       if (!result.ok) throw new Error(result.error.message)
       return result.value
     },
@@ -650,8 +657,19 @@ function registerUi(ctx: Context): void {
       return result.value
     },
     saveToLibrary: async (sessionId: SessionId, title: string, text: string): Promise<void> => {
-      const result = await ctx.remote.promptOptimizer.savePrompt({ sessionId, title, text }, new AbortController().signal)
-      if (!result.ok) throw new Error(result.error.message)
+      const state = store.getSnapshot()[sessionId]
+      const result = state?.result
+      const save = await ctx.remote.promptOptimizer.savePrompt(
+        {
+          sessionId, title, text,
+          ...(state?.lineagePromptId !== undefined ? { promptId: state.lineagePromptId } : {}),
+          ...(result !== undefined ? { provider: result.provider, model: result.model } : {}),
+          ...(result?.tier !== undefined ? { tier: result.tier } : {}),
+          ...(state?.target !== undefined && state.target !== 'draft' ? { target: state.target } : {}),
+        },
+        new AbortController().signal,
+      )
+      if (!save.ok) throw new Error(save.error.message)
     },
     evolveRole: async (sessionId: SessionId, role: string, draft: string, optimized: string, confirm?: boolean): Promise<PromptRoleEvolveResult> => {
       const result = await ctx.remote.promptOptimizer.evolveRole(
@@ -687,14 +705,29 @@ function registerUi(ctx: Context): void {
       const result = await ctx.remote.promptOptimizer.deletePrompt({ sessionId, id }, new AbortController().signal)
       if (!result.ok) throw new Error(result.error.message)
     },
+    restoreLibraryEntry: async (sessionId: SessionId, versionId: string) => {
+      const result = await ctx.remote.promptOptimizer.restorePrompt({ sessionId, versionId }, new AbortController().signal)
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    },
+    exportLibrary: async () => {
+      const result = await ctx.remote.promptOptimizer.exportPromptLibrary(new AbortController().signal)
+      if (!result.ok) throw new Error(result.error.message)
+      return JSON.stringify(result.value, null, 2)
+    },
+    importLibrary: async (sessionId: SessionId, payload: string) => {
+      const result = await ctx.remote.promptOptimizer.importPromptLibrary({ sessionId, payload }, new AbortController().signal)
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value.imported
+    },
     insertDraft: (sessionId: SessionId, text: string): void => {
       libraryInserts.get(sessionId)?.(text)
       closeLibrary(sessionId)
     },
-    reoptimize: (sessionId: SessionId, text: string): void => {
+    reoptimize: (sessionId: SessionId, text: string, promptId?: string): void => {
       const insert = libraryInserts.get(sessionId) ?? (() => {})
       closeLibrary(sessionId)
-      actions.start(sessionId, text, insert)
+      actions.start(sessionId, text, insert, undefined, promptId)
     },
     closeLibrary: (sessionId: SessionId): void => { closeLibrary(sessionId) },
   }
@@ -720,6 +753,61 @@ function registerUi(ctx: Context): void {
     runEvalPack: async (sessionId: SessionId, count?: number): Promise<PromptEvalRunResult> => {
       const result = await ctx.remote.promptOptimizer.runEvalPack(
         { sessionId, ...(count !== undefined ? { count } : {}) },
+        new AbortController().signal,
+      )
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    },
+    listEvalCases: async () => {
+      const result = await ctx.remote.promptOptimizer.listEvalCases(new AbortController().signal)
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    },
+    listEvalSignals: async () => {
+      const result = await ctx.remote.promptOptimizer.listEvalSignals(new AbortController().signal)
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    },
+    saveEvalCase: async (sessionId: SessionId, title: string, prompt: string, split: 'optimization' | 'validation' | 'test', assertions: readonly { kind: 'contains' | 'not-contains'; value: string }[]) => {
+      const result = await ctx.remote.promptOptimizer.saveEvalCase({ sessionId, title, prompt, split, assertions }, new AbortController().signal)
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    },
+    deleteEvalCase: async (sessionId: SessionId, id: string): Promise<void> => {
+      const result = await ctx.remote.promptOptimizer.deleteEvalCase({ sessionId, id }, new AbortController().signal)
+      if (!result.ok) throw new Error(result.error.message)
+    },
+    evaluateCase: async (sessionId: SessionId, caseId: string, candidatePrompt: string, promptVersionId?: string) => {
+      const result = await ctx.remote.promptOptimizer.runDeterministicEval(
+        { sessionId, caseId, candidatePrompt, ...(promptVersionId !== undefined ? { promptVersionId } : {}) },
+        new AbortController().signal,
+      )
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    },
+    evolveFromEval: async (sessionId: SessionId, candidatePrompt: string, maxRounds: number, maxCalls: number) => {
+      const result = await ctx.remote.promptOptimizer.evolveFromEval({ sessionId, candidatePrompt, maxRounds, maxCalls }, new AbortController().signal)
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    },
+    judgeCase: async (sessionId: SessionId, caseId: string, candidatePrompt: string, promptVersionId?: string) => {
+      const result = await ctx.remote.promptOptimizer.runPromptQualityEval(
+        { sessionId, caseId, candidatePrompt, ...(promptVersionId !== undefined ? { promptVersionId } : {}) },
+        new AbortController().signal,
+      )
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    },
+    runEvalMatrix: async (sessionId: SessionId, routes: readonly PromptEvalRoute[], caseIds: readonly string[], candidatePrompt: string, maxCalls: number) => {
+      const result = await ctx.remote.promptOptimizer.runEvalMatrix(
+        { sessionId, routes, caseIds, candidatePrompt, maxCalls }, new AbortController().signal,
+      )
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    },
+    reportHumanEval: async (sessionId: SessionId, caseId: string, score: number, passed?: boolean, note?: string, promptVersionId?: string) => {
+      const result = await ctx.remote.promptOptimizer.reportEvalHumanSignal(
+        { sessionId, caseId, score, ...(passed !== undefined ? { passed } : {}), ...(note !== undefined ? { note } : {}), ...(promptVersionId !== undefined ? { promptVersionId } : {}) },
         new AbortController().signal,
       )
       if (!result.ok) throw new Error(result.error.message)

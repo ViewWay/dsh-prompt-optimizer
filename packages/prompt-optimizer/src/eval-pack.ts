@@ -27,6 +27,30 @@ export interface EvalPair {
   readonly optimizedLabel: 'A' | 'B'
 }
 
+/** Outcome of applying one case's deterministic assertions to a candidate prompt. */
+export interface DeterministicEvalResult {
+  readonly passed: boolean
+  readonly passedAssertions: number
+  readonly totalAssertions: number
+  readonly failed: readonly string[]
+}
+
+/** Apply user-authored literal-preservation assertions to one candidate prompt. */
+export function evaluateAssertions(
+  assertions: readonly { readonly kind: 'contains' | 'not-contains'; readonly value: string }[],
+  candidate: string,
+): DeterministicEvalResult {
+  const failed = assertions.filter(assertion => assertion.kind === 'contains'
+    ? !candidate.includes(assertion.value)
+    : candidate.includes(assertion.value)).map(assertion => `${assertion.kind}:${assertion.value}`)
+  return {
+    passed: failed.length === 0,
+    passedAssertions: assertions.length - failed.length,
+    totalAssertions: assertions.length,
+    failed,
+  }
+}
+
 /**
  * Alternate which side receives each judge label so a full evidence-pack run
  * does not systematically present the rewrite as candidate B.

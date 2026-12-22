@@ -13,6 +13,11 @@ const MECHANICAL: PromptRoleRef = {
   name: '机械工程师',
   text: '# 机械工程师\n结构设计、强度校核、公差配合与材料工艺。',
 }
+const MULTIARCH_PORTER: PromptRoleRef = {
+  id: 'sys-multiarch-porting-engineer',
+  name: '多架构移植工程师',
+  text: '# 多架构移植工程师\nx86/IA-32、x86-64/AMD64、ARM32、ARM64/AArch64、RISC-V RV32/RV64 的 ABI、target triple 与交叉编译 toolchain。',
+}
 
 describe('tokenize', () => {
   it('splits Latin words and CJK bigrams, case-folded and distinct', () => {
@@ -35,6 +40,11 @@ describe('recommendRoles', () => {
     expect(ranked[0]).toMatchObject({ id: 'imp-code-reviewer' })
     expect(ranked[0]!.score).toBeGreaterThanOrEqual(3)
     expect(ranked.map(entry => entry.id)).not.toContain('oc-mechanical-engineer')
+  })
+
+  it('recommends the multi-architecture porting role for ISA and ABI context', () => {
+    const ranked = recommendRoles('把 x86_64 工程移植到 ARM32、ARM64 和 RISC-V，检查 ABI 与交叉编译 toolchain', [MECHANICAL, MULTIARCH_PORTER])
+    expect(ranked[0]).toMatchObject({ id: 'sys-multiarch-porting-engineer' })
   })
 
   it('returns nothing below the score threshold or without tokens', () => {

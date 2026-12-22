@@ -13,10 +13,16 @@ export interface LibraryPanelInjected {
   listLibrary: () => Promise<readonly PromptLibraryEntry[]>
   /** Delete one entry by library id; a failing call surfaces the row's error. */
   deleteLibraryEntry: (sessionId: SessionId, id: string) => Promise<void>
+  /** Restore one older version as a new child at the lineage head. */
+  restoreLibraryEntry: (sessionId: SessionId, versionId: string) => Promise<PromptLibraryEntry>
+  /** Serialize the whole library as one export JSON document. */
+  exportLibrary: () => Promise<string>
+  /** Import one export JSON document and return the stored entries. */
+  importLibrary: (sessionId: SessionId, payload: string) => Promise<readonly PromptLibraryEntry[]>
   /** Replace the composer draft with the entry's text and close the panel. */
   insertDraft: (sessionId: SessionId, text: string) => void
-  /** Replace the draft and immediately start one optimization round over the entry's text. */
-  reoptimize: (sessionId: SessionId, text: string) => void
+  /** Replace the draft and immediately start one optimization round over the entry's text; a prompt id continues that lineage. */
+  reoptimize: (sessionId: SessionId, text: string, promptId?: string) => void
   /** Close the library panel without touching the draft. */
   closeLibrary: (sessionId: SessionId) => void
 }
@@ -39,8 +45,41 @@ function dateLabelOf(createdAt: string): string {
   return createdAt.slice(0, 16).replace('T', ' ')
 }
 
+/**
+ * Diff two prompt versions by multiset line comparison: a line present more
+ * often in the parent than the child was removed, the reverse added.
+ */
+export function lineDiff(parent: string, child: string): { readonly removed: readonly string[]; readonly added: readonly string[] } {
+  const count = (text: string): Map<string, number> => {
+    const counts = new Map<string, number>()
+    for (const line of text.split('\n')) counts.set(line, (counts.get(line) ?? 0) + 1)
+    return counts
+  }
+  const parentCounts = count(parent)
+  const childCounts = count(child)
+  const removed: string[] = []
+  const added: string[] = []
+  for (const [line, n] of parentCounts) {
+    const delta = n - (childCounts.get(line) ?? 0)
+    for (let i = 0; i < delta; i += 1) removed.push(line)
+  }
+  for (const [line, n] of childCounts) {
+    const delta = n - (parentCounts.get(line) ?? 0)
+    for (let i = 0; i < delta; i += 1) added.push(line)
+  }
+  return { removed, added }
+}
+
+/** One-based position of an entry inside its lineage, oldest first. */
+function lineageDepthOf(entry: PromptLibraryEntry, all: readonly PromptLibraryEntry[]): number {
+  const key = entry.promptId ?? entry.id
+  const lineage = all.filter(row => (row.promptId ?? row.id) === key)
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+  return lineage.findIndex(row => row.id === entry.id) + 1
+}
+
 /** Render one Session's prompt library in the composer seat. */
-export function LibraryPanel({ sessionId, listLibrary, deleteLibraryEntry, insertDraft, reoptimize, closeLibrary, t }: LibraryPanelProps) {
+export function LibraryPanel({ sessionId, listLibrary, deleteLibraryEntry, restoreLibraryEntry, exportLibrary, importLibrary, insertDraft, reoptimize, closeLibrary, t }: LibraryPanelProps) {
   const [phase, setPhase] = useState<ListPhase>('loading')
   const [entries, setEntries] = useState<readonly PromptLibraryEntry[]>([])
   const [error, setError] = useState<string | undefined>(undefined)
@@ -49,6 +88,11 @@ export function LibraryPanel({ sessionId, listLibrary, deleteLibraryEntry, inser
   const [deleting, setDeleting] = useState<string | undefined>(undefined)
   const [deleteError, setDeleteError] = useState<string | undefined>(undefined)
   const [copied, setCopied] = useState<string | undefined>(undefined)
+  const [restoreArmed, setRestoreArmed] = useState<string | undefined>(undefined)
+  const [restoring, setRestoring] = useState<string | undefined>(undefined)
+  const [importText, setImportText] = useState('')
+  const [importBusy, setImportBusy] = useState(false)
+  const [exportCopied, setExportCopied] = useState(false)
 
   const load = (): void => {
     setPhase('loading')
@@ -84,6 +128,52 @@ export function LibraryPanel({ sessionId, listLibrary, deleteLibraryEntry, inser
     })()
   }
 
+  const restore = (id: string): void => {
+    if (restoring !== undefined) return
+    setRestoring(id)
+    setDeleteError(undefined)
+    void (async () => {
+      try {
+        const restored = await restoreLibraryEntry(sessionId, id)
+        setEntries(draft => [restored, ...draft])
+        setRestoreArmed(undefined)
+      } catch (failure) {
+        setDeleteError(failure instanceof Error ? failure.message : String(failure))
+      } finally {
+        setRestoring(undefined)
+      }
+    })()
+  }
+
+  const exportAll = (): void => {
+    void (async () => {
+      try {
+        const payload = await exportLibrary()
+        await navigator.clipboard.writeText(payload)
+        setExportCopied(true)
+      } catch {
+        setExportCopied(false)
+      }
+    })()
+  }
+
+  const importAll = (): void => {
+    if (importBusy || importText.trim() === '') return
+    setImportBusy(true)
+    setDeleteError(undefined)
+    void (async () => {
+      try {
+        const imported = await importLibrary(sessionId, importText)
+        setEntries(draft => [...imported, ...draft])
+        setImportText('')
+      } catch (failure) {
+        setDeleteError(failure instanceof Error ? failure.message : String(failure))
+      } finally {
+        setImportBusy(false)
+      }
+    })()
+  }
+
   const copy = (id: string, text: string): void => {
     void (async () => {
       try {
@@ -100,6 +190,9 @@ export function LibraryPanel({ sessionId, listLibrary, deleteLibraryEntry, inser
       <section className={css.card} aria-label={t('libraryTitle')}>
         <header className={css.header}>
           <span className={css.title}>{t('libraryTitle')}</span>
+          <Button size="sm" type="button" data-testid="library-export" onClick={() => { exportAll() }}>
+            {exportCopied ? <IconCheckOutlineRegular size={14} /> : t('libraryExport')}
+          </Button>
           <Button size="sm" type="button" aria-label={t('cancel')} onClick={() => { closeLibrary(sessionId) }}>
             <IconCloseOutlineRegular size={14} />
           </Button>
@@ -127,16 +220,35 @@ export function LibraryPanel({ sessionId, listLibrary, deleteLibraryEntry, inser
                     onClick={() => { setExpanded(expanded === entry.id ? undefined : entry.id); setArmed(undefined) }}
                   >
                     <span className={css.entryTitle}>{entry.title}</span>
-                    <span className={css.entryMeta}>{dateLabelOf(entry.createdAt)} · {t('librarySize', { count: entry.text.length })}</span>
+                    <span className={css.entryMeta}>
+                      #{String(lineageDepthOf(entry, entries))} · {dateLabelOf(entry.createdAt)} · {t('librarySize', { count: entry.text.length })}
+                    </span>
                   </button>
                   {expanded === entry.id
                     ? <div className={css.entryBody} data-testid="library-entry-body">
+                      {(() => {
+                        const parent = entry.parentVersionId === undefined ? undefined : entries.find(row => row.id === entry.parentVersionId)
+                        if (parent === undefined) return null
+                        const { removed, added } = lineDiff(parent.text, entry.text)
+                        return removed.length + added.length > 0
+                          ? <pre className={css.text} data-testid="library-lineage-diff">
+                            {removed.map(line => `- ${line}`).concat(added.map(line => `+ ${line}`)).join('\n')}
+                          </pre>
+                          : null
+                      })()}
                       <pre className={css.text}>{entry.text}</pre>
                       <div className={css.actions}>
+                        <Button
+                          size="sm" type="button" disabled={restoring !== undefined}
+                          data-testid="library-restore"
+                          onClick={() => { if (restoreArmed === entry.id) restore(entry.id); else setRestoreArmed(entry.id) }}
+                        >
+                          {restoreArmed === entry.id ? t('libraryConfirmRestore') : t('libraryRestore')}
+                        </Button>
                         <Button size="sm" type="button" onClick={() => { insertDraft(sessionId, entry.text) }}>
                           {t('libraryInsert')}
                         </Button>
-                        <Button size="sm" type="button" onClick={() => { reoptimize(sessionId, entry.text) }}>
+                        <Button size="sm" type="button" onClick={() => { reoptimize(sessionId, entry.text, entry.promptId ?? entry.id) }}>
                           {t('libraryReoptimize')}
                         </Button>
                         <Button size="sm" type="button" aria-label={t('libraryCopy')} onClick={() => { copy(entry.id, entry.text) }}>
@@ -162,6 +274,15 @@ export function LibraryPanel({ sessionId, listLibrary, deleteLibraryEntry, inser
               {t('libraryDeleteFailed', { message: deleteError })}
             </p>
             : null}
+        <label className={css.hint}>{t('libraryImportJson')}
+          <textarea
+            aria-label={t('libraryImportJson')} placeholder={t('libraryImportPlaceholder')}
+            value={importText} onChange={event => { setImportText(event.currentTarget.value) }}
+          />
+        </label>
+        <Button size="sm" type="button" disabled={importBusy || importText.trim() === ''} data-testid="library-import" onClick={() => { importAll() }}>
+          {t('libraryImportRun')}
+        </Button>
         </div>
       </section>
     </div>

@@ -2,17 +2,40 @@
  * the diameter); two classes deep so the Button atom's `.sm` sizing cannot win
  * on stylesheet order. */
 .triggerAnchor .trigger { width: 32px; height: 32px; padding: 0; flex: none; border-radius: 999px; }
-.triggerAnchor { display: inline-flex; flex: none; align-items: center; gap: 6px; }
-.recommendRow { display: inline-flex; gap: 4px; }
+.triggerAnchor {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: min(100%, max(32px, calc(100cqi - 232px)));
+}
+@container (max-width: 560px) {
+  .triggerAnchor { max-width: min(100%, max(32px, calc(100cqi - 72px))); }
+}
+.recommendRow {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
 .recommendChip {
   flex: none;
+  max-width: 100%;
   height: 28px;
+  overflow: hidden;
   padding: 0 10px;
   font-size: 13px;
   color: var(--dsw-alias-label-secondary);
-  background: var(--dsw-alias-bg-module-platform);
-  border: 1px solid var(--dsw-alias-border-l2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 999px;
   cursor: pointer;
 }
-.recommendChip:hover { color: var(--dsw-alias-label-primary); }
+.recommendChip:hover,
+.recommendChip:focus-visible { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }

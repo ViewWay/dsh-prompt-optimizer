@@ -13,10 +13,11 @@ import { ContextPanel } from '../src/client/ContextPanel.tsx'
 import { PreviewPanel, type PreviewPanelProps } from '../src/client/PreviewPanel.tsx'
 import { LibraryPanel, type LibraryPanelInjected, type LibraryPanelProps } from '../src/client/LibraryPanel.tsx'
 import { PromptOptimizerSettings, type PromptOptimizerSettingsProps } from '../src/client/PromptOptimizerSettings.tsx'
+import { EvalDatasetPanel } from '../src/client/EvalDatasetPanel.tsx'
 import { createOptimizationStore, PromptContextPreview, PromptLibraryPreview, PromptOptimizationPreview, type OptimizationSnapshot, type OptimizationState } from '../src/client/optimization.ts'
 import { zh } from '../src/client/locales.ts'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
-import type { PromptOptimizeResult } from '@yimiliya/dsh-prompt-optimizer/types'
+import type { PromptEvalCase, PromptEvalReflectionResult, PromptEvalSignal, PromptOptimizeResult } from '@yimiliya/dsh-prompt-optimizer/types'
 
 const SESSION = 'session-1' as SessionId
 /** Zeroed metrics aggregate the settings fixture serves by default. */
@@ -99,6 +100,33 @@ describe('OptimizeButton', () => {
     expect(enabled.hasAttribute('disabled')).toBe(false)
     enabled.click()
     expect(props.start).toHaveBeenCalledExactlyOnceWith(SESSION, '帮我写脚本', expect.any(Function), undefined)
+  })
+
+  it('keeps the optimize tooltip off the main trigger and recommendation chips', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    })
+    try {
+      const { props } = buttonProps({
+        draft: '帮我看看这段代码',
+        loadRoles: vi.fn(async () => [{ id: 'imp-code-reviewer', name: '代码评审员' }]),
+        recommendRoles: vi.fn(async () => [{ id: 'imp-code-reviewer', name: '代码评审员', score: 9, matched: ['代码'] }]),
+      })
+      render(<OptimizeButton {...props} />)
+      const chip = await waitFor(() => screen.getByRole('button', { name: '推荐角色：代码评审员' }))
+      const toolbar = chip.parentElement?.parentElement
+      expect(toolbar).not.toBeNull()
+      fireEvent.pointerEnter(toolbar!, { pointerType: 'mouse' })
+      expect(document.querySelector('[role="tooltip"]')).toBeNull()
+      fireEvent.pointerLeave(toolbar!, { pointerType: 'mouse' })
+      fireEvent.pointerEnter(screen.getByRole('button', { name: zh.optimize }), { pointerType: 'mouse' })
+      expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('starts a styled round straight from a recommendation chip', async () => {
@@ -814,11 +842,19 @@ const LIBRARY_ENTRY = {
 }
 
 function libraryProps(overrides: Partial<LibraryPanelInjected> = {}): LibraryPanelProps {
+  const LIBRARY_CHILD: PromptLibraryEntry = {
+    id: 'entry-child', title: '登录页 v2', text: '目标：实现登录页面\n带错误处理',
+    createdAt: '2026-10-25T09:00:00.000Z', sourceSessionId: 'session-1' as never,
+    promptId: 'entry-1', parentVersionId: 'entry-1',
+  }
   return {
     sessionId: SESSION,
     matched: new PromptLibraryPreview(SESSION),
-    listLibrary: vi.fn(async () => [LIBRARY_ENTRY]),
+    listLibrary: vi.fn(async () => [LIBRARY_CHILD, LIBRARY_ENTRY]),
     deleteLibraryEntry: vi.fn(async () => {}),
+    restoreLibraryEntry: vi.fn(async (_session, versionId) => ({ ...LIBRARY_ENTRY, id: versionId, parentVersionId: versionId })),
+    exportLibrary: vi.fn(async () => JSON.stringify({ format: 'dsh-prompt-library', schemaVersion: 1, entries: [LIBRARY_ENTRY] }, null, 2)),
+    importLibrary: vi.fn(async () => [LIBRARY_ENTRY]),
     insertDraft: vi.fn(),
     reoptimize: vi.fn(),
     closeLibrary: vi.fn(),
@@ -877,6 +913,27 @@ describe('ContextPanel', () => {
       contextFix: vi.fn(async () => ({
         kind: 'stale-skill-reference', subject: 'ref-skill', advisory: false,
         proposal: 'repaired body', targetFile: '/proj/.dsh/skills/ref-skill/SKILL.md',
+      })),
+      listEvalCases: vi.fn(async () => ({ cases: [], counts: { optimization: 0, validation: 0, test: 0 } })),
+      listEvalSignals: vi.fn(async () => ({ signals: [] })),
+      saveEvalCase: vi.fn(async () => ({
+        id: 'case-1', title: 'case', prompt: 'prompt', split: 'optimization', assertions: [],
+        createdAt: '2026-10-24T12:34:56.000Z', updatedAt: '2026-10-24T12:34:56.000Z',
+      })),
+      deleteEvalCase: vi.fn(async () => {}),
+      evaluateCase: vi.fn(async () => ({
+        id: 'signal-deterministic', caseId: 'case-1', kind: 'deterministic', passed: true,
+        split: 'optimization', createdAt: '2026-10-24T12:34:56.000Z',
+      })),
+      judgeCase: vi.fn(async () => ({
+        id: 'signal-model', caseId: 'case-1', kind: 'model-prompt-quality', score: 80,
+        split: 'optimization', createdAt: '2026-10-24T12:34:56.000Z',
+      })),
+      evolveFromEval: vi.fn(async (_session, candidatePrompt) => ({
+        candidatePrompt, steps: [], calls: 0, stoppedBy: 'no-optimization-cases', validationSignals: [],
+      })),
+      reportHumanEval: vi.fn(async (_session, caseId, score) => ({
+        id: 'signal-human', caseId, kind: 'human', score, split: 'optimization', createdAt: '2026-10-24T12:34:56.000Z',
       })),
       closeContext: vi.fn(),
       t,
@@ -1069,6 +1126,30 @@ describe('PreviewPanel candidates', () => {
     expect(screen.getByTestId('candidates-unjudged').textContent).toBe(zh.judgeUnavailable)
   })
 
+  it('warns when the selected candidate drops critical constraints', () => {
+    render(<PreviewPanel {...panelProps({
+      ...READY,
+      candidates: [
+        { label: 'A', optimizedText: '候选甲', changes: [], acceptance: [], scores: { faithfulness: 5, completeness: 8, clarity: 9 }, total: 22, pareto: false, recommended: true },
+        { label: 'B', optimizedText: '候选乙', changes: [], acceptance: [], scores: { faithfulness: 9, completeness: 7, clarity: 9 }, total: 25, pareto: true, recommended: false },
+      ],
+      selectedCandidate: 0,
+      result: { ...RESULT, optimizedText: '候选甲' },
+    })} />)
+    expect(screen.getByTestId('constraint-retention-warning').textContent)
+      .toBe(zh.constraintRetentionWarning.replace('{label}', 'A'))
+  })
+
+  it('keeps the retention warning hidden for faithful candidates', () => {
+    render(<PreviewPanel {...panelProps({
+      ...READY,
+      candidates: CANDIDATES,
+      selectedCandidate: 0,
+      result: { ...RESULT, optimizedText: '候选甲' },
+    })} />)
+    expect(screen.queryByTestId('constraint-retention-warning')).toBeNull()
+  })
+
   it('keeps the candidates trigger hidden while a round is running', () => {
     render(<PreviewPanel {...panelProps({
       phase: 'running', draft: 'd', previousAttempts: [], role: undefined, result: undefined, error: undefined, apply: () => {},
@@ -1080,17 +1161,20 @@ describe('PreviewPanel candidates', () => {
 describe('LibraryPanel', () => {
   it('lists stored entries, expands one, and shows its stable date label', async () => {
     render(<LibraryPanel {...libraryProps()} />)
-    const toggle = await waitFor(() => screen.getByTestId('library-entry-toggle'))
-    expect(toggle.textContent).toContain(LIBRARY_ENTRY.title)
-    expect(toggle.textContent).toContain('2026-10-24 12:34')
-    fireEvent.click(toggle)
+    const toggles = await waitFor(() => screen.getAllByTestId('library-entry-toggle'))
+    const parent = toggles[1]!
+    expect(parent.textContent).toContain(LIBRARY_ENTRY.title)
+    expect(parent.textContent).toContain('2026-10-24 12:34')
+    expect(parent.textContent).toContain('#1')
+    expect(toggles[0]!.textContent).toContain('#2')
+    fireEvent.click(parent)
     expect(screen.getByTestId('library-entry-body').textContent).toContain(LIBRARY_ENTRY.text)
   })
 
   it('inserts a stored entry into the draft', async () => {
     const insertDraft = vi.fn()
     render(<LibraryPanel {...libraryProps({ insertDraft })} />)
-    fireEvent.click(await waitFor(() => screen.getByTestId('library-entry-toggle')))
+    fireEvent.click((await waitFor(() => screen.getAllByTestId('library-entry-toggle')))[1]!)
     screen.getByRole('button', { name: zh.libraryInsert }).click()
     expect(insertDraft).toHaveBeenCalledExactlyOnceWith(SESSION, LIBRARY_ENTRY.text)
   })
@@ -1098,22 +1182,65 @@ describe('LibraryPanel', () => {
   it('starts a re-optimization of a stored entry', async () => {
     const reoptimize = vi.fn()
     render(<LibraryPanel {...libraryProps({ reoptimize })} />)
-    fireEvent.click(await waitFor(() => screen.getByTestId('library-entry-toggle')))
+    fireEvent.click((await waitFor(() => screen.getAllByTestId('library-entry-toggle')))[1]!)
     screen.getByRole('button', { name: zh.libraryReoptimize }).click()
-    expect(reoptimize).toHaveBeenCalledExactlyOnceWith(SESSION, LIBRARY_ENTRY.text)
+    expect(reoptimize).toHaveBeenCalledExactlyOnceWith(SESSION, LIBRARY_ENTRY.text, LIBRARY_ENTRY.id)
+  })
+
+  it('shows the lineage depth badge and a parent diff on the expanded child', async () => {
+    render(<LibraryPanel {...libraryProps()} />)
+    const toggles = await waitFor(() => screen.getAllByTestId('library-entry-toggle'))
+    expect(toggles[0]!.textContent).toContain('#2')
+    fireEvent.click(toggles[0]!)
+    const diff = screen.getByTestId('library-lineage-diff')
+    expect(diff.textContent).toContain('- 目标：实现登录页\n')
+    expect(diff.textContent).toContain('+ 目标：实现登录页面\n')
+    expect(diff.textContent).toContain('+ 带错误处理')
+  })
+
+  it('restores an older version as a new lineage head', async () => {
+    const restoreLibraryEntry = vi.fn(async (_session: SessionId, versionId: string) => ({
+      ...LIBRARY_ENTRY, id: 'entry-restored', title: '回滚的版本', parentVersionId: 'entry-child', restoredFromVersionId: versionId,
+    }))
+    render(<LibraryPanel {...libraryProps({ restoreLibraryEntry })} />)
+    fireEvent.click((await waitFor(() => screen.getAllByTestId('library-entry-toggle')))[0]!)
+    const restore = screen.getAllByTestId('library-restore')[0]!
+    fireEvent.click(restore)
+    expect(screen.getByRole('button', { name: zh.libraryConfirmRestore })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: zh.libraryConfirmRestore }))
+    await waitFor(() => {
+      expect(restoreLibraryEntry).toHaveBeenCalledExactlyOnceWith(SESSION, 'entry-child')
+    })
+    await waitFor(() => {
+      expect(screen.getAllByTestId('library-entry-toggle')).toHaveLength(3)
+      expect(screen.getAllByTestId('library-entry-toggle')[0]!.textContent).toContain('回滚的版本')
+    })
+  })
+
+  it('imports a pasted library JSON document and extends the list', async () => {
+    const importLibrary = vi.fn(async () => [{ ...LIBRARY_ENTRY, id: 'entry-imported', title: '导入的版本' }])
+    render(<LibraryPanel {...libraryProps({ importLibrary })} />)
+    fireEvent.change(await waitFor(() => screen.getByLabelText(zh.libraryImportJson)), {
+      target: { value: '{"format":"dsh-prompt-library","entries":[]}' },
+    })
+    fireEvent.click(screen.getByTestId('library-import'))
+    await waitFor(() => { expect(importLibrary).toHaveBeenCalledExactlyOnceWith(SESSION, '{"format":"dsh-prompt-library","entries":[]}') })
+    expect((screen.getByLabelText(zh.libraryImportJson) as HTMLTextAreaElement).value).toBe('')
   })
 
   it('deletes through the two-step confirm and empties the list', async () => {
     const deleteLibraryEntry = vi.fn(async () => {})
     render(<LibraryPanel {...libraryProps({ deleteLibraryEntry })} />)
-    fireEvent.click(await waitFor(() => screen.getByTestId('library-entry-toggle')))
+    fireEvent.click((await waitFor(() => screen.getAllByTestId('library-entry-toggle')))[1]!)
     const del = screen.getByTestId('library-delete')
     fireEvent.click(del)
     expect(deleteLibraryEntry).not.toHaveBeenCalled()
     expect(del.textContent).toContain(zh.libraryConfirmDelete)
     fireEvent.click(screen.getByTestId('library-delete'))
     await waitFor(() => { expect(deleteLibraryEntry).toHaveBeenCalledExactlyOnceWith(SESSION, LIBRARY_ENTRY.id) })
-    await waitFor(() => { expect(screen.getByTestId('library-empty')).toBeTruthy() })
+    await waitFor(() => {
+      expect(screen.getAllByTestId('library-entry-toggle')).toHaveLength(1)
+    })
   })
 
   it('surfaces a failed listing with a retry and shows the empty state', async () => {
@@ -1127,5 +1254,217 @@ describe('LibraryPanel', () => {
     cleanup()
     render(<LibraryPanel {...libraryProps({ listLibrary: vi.fn(async () => []) })} />)
     await waitFor(() => { expect(screen.getByTestId('library-empty')).toBeTruthy() })
+  })
+})
+
+describe('EvalDatasetPanel', () => {
+  const EVAL_CASE: PromptEvalCase = {
+    id: 'case-1', title: '保留错误处理', prompt: '为请求函数补充错误处理', split: 'optimization',
+    assertions: [{ kind: 'contains', value: 'try/catch' }],
+    createdAt: '2026-10-24T12:34:56.000Z', updatedAt: '2026-10-24T12:34:56.000Z',
+  }
+
+  function evalProps(overrides: Partial<Parameters<typeof EvalDatasetPanel>[0]> = {}): Parameters<typeof EvalDatasetPanel>[0] {
+    return {
+      sessionId: SESSION,
+      t,
+      listEvalCases: vi.fn(async () => ({
+        cases: [EVAL_CASE], counts: { optimization: 1, validation: 0, test: 0 },
+      })),
+      listEvalSignals: vi.fn(async () => ({ signals: [] })),
+      saveEvalCase: vi.fn(async (_session, title, prompt, split, assertions) => ({
+        ...EVAL_CASE, id: `case-${title}`, title, prompt, split, assertions,
+      })),
+      deleteEvalCase: vi.fn(async () => {}),
+      evaluateCase: vi.fn(async () => ({
+        id: 'signal-deterministic', caseId: EVAL_CASE.id, kind: 'deterministic', passed: true,
+        split: EVAL_CASE.split, createdAt: EVAL_CASE.createdAt,
+      })),
+      judgeCase: vi.fn(async () => ({
+        id: 'signal-model', caseId: EVAL_CASE.id, kind: 'model-prompt-quality', score: 82,
+        split: EVAL_CASE.split, createdAt: EVAL_CASE.createdAt,
+      })),
+      evolveFromEval: vi.fn(async (_session, candidatePrompt, maxRounds, maxCalls) => ({
+        candidatePrompt, steps: [], calls: maxCalls, stoppedBy: 'max-calls', validationSignals: [],
+      })),
+      reportHumanEval: vi.fn(async (_session, caseId, score) => ({
+        id: 'signal-human', caseId, kind: 'human', score, split: EVAL_CASE.split, createdAt: EVAL_CASE.createdAt,
+      })),
+      runEvalMatrix: vi.fn(async (_session, routes, caseIds) => ({
+        rows: caseIds.map(caseId => ({ caseId, route: routes[0]!, repetition: 1, status: 'ok' as const, passedAssertions: 1, totalAssertions: 1, durationMs: 5, output: 'ok' })),
+        calls: 1, requestedCalls: caseIds.length * routes.length,
+      })),
+      contextCheck: vi.fn(async () => ({
+        systemPrompt: undefined, skills: { count: 0, modelInvocable: 0, scannedBodies: 0 },
+        findings: [], routeBudgets: [],
+      })),
+      ...overrides,
+    }
+  }
+
+  it('loads the user dataset, adds a partitioned case, and removes a stored case', async () => {
+    const saveEvalCase = vi.fn(async (_session, title, prompt, split, assertions) => ({
+      ...EVAL_CASE, id: 'case-2', title, prompt, split, assertions,
+    }))
+    const deleteEvalCase = vi.fn(async () => {})
+    const props = evalProps({ saveEvalCase, deleteEvalCase })
+    render(<EvalDatasetPanel {...props} />)
+
+    const title = await waitFor(() => screen.getByLabelText(zh.evalCaseTitle))
+    expect(screen.getByTestId('user-eval-cases').textContent).toContain(EVAL_CASE.title)
+    expect(screen.getByTestId('user-eval-cases').textContent).toContain(zh.evalSplitCounts.replace('{optimization}', '1').replace('{validation}', '0').replace('{test}', '0'))
+    fireEvent.change(title, { target: { value: '验证空输入' } })
+    fireEvent.change(screen.getByLabelText(zh.evalCasePrompt), { target: { value: '拒绝空白参数' } })
+    fireEvent.change(screen.getByLabelText(zh.evalCaseSplit), { target: { value: 'validation' } })
+    fireEvent.change(screen.getByLabelText(zh.evalCaseAssertion), { target: { value: '!忽略错误' } })
+    fireEvent.click(screen.getByRole('button', { name: zh.evalCaseAdd }))
+
+    await waitFor(() => { expect(saveEvalCase).toHaveBeenCalledExactlyOnceWith(
+      SESSION, '验证空输入', '拒绝空白参数', 'validation', [{ kind: 'not-contains', value: '忽略错误' }],
+    ) })
+    await waitFor(() => { expect(screen.getByTestId('user-eval-cases').textContent).toContain(zh.evalSplitCounts.replace('{optimization}', '1').replace('{validation}', '1').replace('{test}', '0')) })
+    fireEvent.click(screen.getAllByRole('button', { name: zh.libraryDelete })[0]!)
+    await waitFor(() => { expect(deleteEvalCase).toHaveBeenCalledExactlyOnceWith(SESSION, 'case-2') })
+  })
+
+  it('rejects malformed JSON and imports validated case arrays', async () => {
+    const saveEvalCase = vi.fn(async (_session, title, prompt, split, assertions) => ({
+      ...EVAL_CASE, id: title, title, prompt, split, assertions,
+    }))
+    render(<EvalDatasetPanel {...evalProps({ saveEvalCase })} />)
+    const importText = await waitFor(() => screen.getByLabelText(zh.evalImportJson))
+
+    fireEvent.change(importText, { target: { value: '{bad json' } })
+    fireEvent.click(screen.getByRole('button', { name: zh.evalImportRun }))
+    expect(screen.getByRole('alert').textContent).toBe(zh.evalFailed.replace('{message}', zh.evalImportInvalid))
+    expect(saveEvalCase).not.toHaveBeenCalled()
+
+    fireEvent.change(importText, { target: { value: JSON.stringify([
+      { title: '通过规则', prompt: '检查输出', split: 'validation', assertions: [{ kind: 'contains', value: '结果' }] },
+      { title: '隔离测试', prompt: '生成最终答案', split: 'test' },
+    ]) } })
+    fireEvent.click(screen.getByRole('button', { name: zh.evalImportRun }))
+    await waitFor(() => { expect(saveEvalCase).toHaveBeenCalledTimes(2) })
+    expect(saveEvalCase).toHaveBeenNthCalledWith(1, SESSION, '通过规则', '检查输出', 'validation', [{ kind: 'contains', value: '结果' }])
+    expect(saveEvalCase).toHaveBeenNthCalledWith(2, SESSION, '隔离测试', '生成最终答案', 'test', [])
+  })
+
+  it('offers deterministic, model, and human evaluation controls for a candidate prompt', async () => {
+    const evaluateCase = vi.fn(async (): Promise<PromptEvalSignal> => ({
+      id: 'signal-deterministic', caseId: EVAL_CASE.id, kind: 'deterministic', passed: true,
+      split: EVAL_CASE.split, createdAt: EVAL_CASE.createdAt,
+    }))
+    const judgeCase = vi.fn(async (): Promise<PromptEvalSignal> => ({
+      id: 'signal-model', caseId: EVAL_CASE.id, kind: 'model-prompt-quality', score: 82,
+      split: EVAL_CASE.split, createdAt: EVAL_CASE.createdAt,
+    }))
+    render(<EvalDatasetPanel {...evalProps({ evaluateCase, judgeCase })} />)
+
+    const candidate = await waitFor(() => screen.getByLabelText(zh.evalCandidatePrompt))
+    fireEvent.change(candidate, { target: { value: '以 JSON 返回结果' } })
+    fireEvent.click(screen.getByRole('button', { name: zh.evalCaseDeterministic }))
+    await waitFor(() => { expect(screen.getByTestId('user-eval-cases').textContent).toContain('deterministic: 100') })
+    fireEvent.click(screen.getByRole('button', { name: zh.evalCaseModel }))
+    const humanScore = screen.getByLabelText(zh.evalHumanScore)
+    expect(humanScore.getAttribute('min')).toBe('0')
+    expect(humanScore.getAttribute('max')).toBe('100')
+    expect(screen.getByRole('button', { name: zh.evalCaseHuman })).toBeTruthy()
+
+    await waitFor(() => {
+      expect(evaluateCase).toHaveBeenCalledExactlyOnceWith(SESSION, EVAL_CASE.id, '以 JSON 返回结果')
+      expect(judgeCase).toHaveBeenCalledExactlyOnceWith(SESSION, EVAL_CASE.id, '以 JSON 返回结果')
+    })
+    await waitFor(() => {
+      expect(screen.getByTestId('user-eval-cases').textContent).toContain('model-prompt-quality: 82')
+    })
+  })
+
+  it('runs reflection with the fixed round and call budgets and updates its summary', async () => {
+    const reflection: PromptEvalReflectionResult = {
+      candidatePrompt: '补充后的候选提示词',
+      steps: [{ round: 1, parent: '旧提示词', candidate: '补充后的候选提示词', failedCaseIds: ['case-1'], improved: 1 }],
+      calls: 4,
+      stoppedBy: 'max-calls',
+      validationSignals: [{
+        id: 'signal-validation', caseId: 'case-validation', kind: 'deterministic', passed: true,
+        split: 'validation', createdAt: EVAL_CASE.createdAt,
+      }],
+    }
+    const evolveFromEval = vi.fn(async () => reflection)
+    render(<EvalDatasetPanel {...evalProps({ evolveFromEval })} />)
+    fireEvent.change(await waitFor(() => screen.getByLabelText(zh.evalCandidatePrompt)), { target: { value: '初始候选提示词' } })
+    fireEvent.click(screen.getByRole('button', { name: zh.evalReflectionRun }))
+
+    await waitFor(() => { expect(evolveFromEval).toHaveBeenCalledExactlyOnceWith(SESSION, '初始候选提示词', 3, 12) })
+    expect(screen.getByTestId('eval-reflection-result').textContent).toBe(zh.evalReflectionSummary
+      .replace('{rounds}', '1').replace('{calls}', '4').replace('{stop}', zh.evalStopMaxCalls))
+    expect(screen.getByText(zh.evalValidationSummary.replace('{passed}', '1').replace('{total}', '1'))).toBeTruthy()
+    expect((screen.getByLabelText(zh.evalCandidatePrompt) as HTMLTextAreaElement).value).toBe('补充后的候选提示词')
+  })
+
+  it('flags human and model score divergence per case', async () => {
+    const diverging: PromptEvalSignal[] = [
+      { id: 'signal-human', caseId: EVAL_CASE.id, kind: 'human', score: 30, split: EVAL_CASE.split, createdAt: EVAL_CASE.createdAt },
+      { id: 'signal-model', caseId: EVAL_CASE.id, kind: 'model-prompt-quality', score: 82, split: EVAL_CASE.split, createdAt: EVAL_CASE.createdAt },
+    ]
+    render(<EvalDatasetPanel {...evalProps({ listEvalSignals: vi.fn(async () => ({ signals: diverging })) })} />)
+    await waitFor(() => {
+      expect(screen.getByTestId(`eval-divergence-${EVAL_CASE.id}`).textContent)
+        .toBe(zh.evalDivergenceHint.replace('{human}', '30').replace('{model}', '82'))
+    })
+    expect(screen.getByTestId('user-eval-cases').textContent).toContain('human: 30')
+    expect(screen.getByTestId('user-eval-cases').textContent).toContain('model-prompt-quality: 82')
+  })
+
+  it('stays silent when human and model scores agree', async () => {
+    const agreeing: PromptEvalSignal[] = [
+      { id: 'signal-human', caseId: EVAL_CASE.id, kind: 'human', score: 80, split: EVAL_CASE.split, createdAt: EVAL_CASE.createdAt },
+      { id: 'signal-model', caseId: EVAL_CASE.id, kind: 'model-prompt-quality', score: 82, split: EVAL_CASE.split, createdAt: EVAL_CASE.createdAt },
+    ]
+    render(<EvalDatasetPanel {...evalProps({ listEvalSignals: vi.fn(async () => ({ signals: agreeing })) })} />)
+    await waitFor(() => {
+      expect(screen.getByTestId('user-eval-cases').textContent).toContain('human: 80')
+    })
+    expect(screen.queryByTestId(`eval-divergence-${EVAL_CASE.id}`)).toBeNull()
+  })
+
+  it('runs the model matrix with budget truncation and capacity rows', async () => {
+    const testCase: PromptEvalCase = { ...EVAL_CASE, id: 'case-test', title: '最终检查', split: 'test' }
+    const runEvalMatrix = vi.fn(async (_session: SessionId, routes: readonly { provider: string; model: string }[], caseIds: readonly string[]) => ({
+      rows: caseIds.map(caseId => ({ caseId, route: routes[0]!, repetition: 1, status: 'ok' as const, passedAssertions: 1, totalAssertions: 1, durationMs: 5, output: 'ok' })),
+      calls: 1, requestedCalls: 2,
+    }))
+    const contextCheck = vi.fn(async () => ({
+      systemPrompt: undefined, skills: { count: 0, modelInvocable: 0, scannedBodies: 0 },
+      findings: [],
+      routeBudgets: [{ provider: 'a', model: 'm1', estimatedTokens: 500, status: 'known' as const, contextWindow: 8000, estimatedRemainingTokens: 7500 }],
+    }))
+    render(<EvalDatasetPanel {...evalProps({
+      listEvalCases: vi.fn(async () => ({ cases: [EVAL_CASE, testCase], counts: { optimization: 1, validation: 0, test: 1 } })),
+      runEvalMatrix, contextCheck,
+    })} />)
+    fireEvent.change(await waitFor(() => screen.getByLabelText(zh.evalCandidatePrompt)), { target: { value: '候选提示词' } })
+    fireEvent.change(screen.getByLabelText(zh.evalMatrixRoutes), { target: { value: 'a/m1' } })
+    fireEvent.click(screen.getByRole('button', { name: zh.evalMatrixRun }))
+
+    await waitFor(() => {
+      expect(runEvalMatrix).toHaveBeenCalledExactlyOnceWith(SESSION, [{ provider: 'a', model: 'm1' }], ['case-test'], '候选提示词', 12)
+    })
+    await waitFor(() => {
+      expect(screen.getByTestId('eval-matrix-result').textContent)
+        .toContain(zh.evalMatrixSummary.replace('{calls}', '1').replace('{requested}', '2'))
+    })
+    expect(screen.getByTestId('eval-matrix-capacity').textContent)
+      .toContain(zh.evalMatrixCapacityKnown.replace('{used}', '500').replace('{remaining}', '7500').replace('{capacity}', '8000'))
+  })
+
+  it('rejects unparsable matrix routes before dispatching', async () => {
+    const runEvalMatrix = vi.fn()
+    render(<EvalDatasetPanel {...evalProps({ runEvalMatrix })} />)
+    fireEvent.change(await waitFor(() => screen.getByLabelText(zh.evalCandidatePrompt)), { target: { value: '候选提示词' } })
+    fireEvent.change(screen.getByLabelText(zh.evalMatrixRoutes), { target: { value: 'badroute' } })
+    fireEvent.click(screen.getByRole('button', { name: zh.evalMatrixRun }))
+    expect(screen.getByRole('alert').textContent).toBe(zh.evalFailed.replace('{message}', zh.evalMatrixRoutesInvalid))
+    expect(runEvalMatrix).not.toHaveBeenCalled()
   })
 })

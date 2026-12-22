@@ -13,10 +13,27 @@ import type {
   PromptDistillResult,
   PromptEvalRunRequest,
   PromptEvalRunResult,
+  PromptEvalCase,
+  PromptEvalCaseDeleteRequest,
+  PromptEvalCaseSaveRequest,
+  PromptEvalDataset,
+  PromptEvalDeterministicRequest,
+  PromptEvalHumanSignalRequest,
+  PromptEvalModelRequest,
+  PromptEvalMatrixRequest,
+  PromptEvalMatrixResult,
+  PromptEvalReflectionRequest,
+  PromptEvalReflectionResult,
+  PromptEvalSignal,
+  PromptEvalSignalsResult,
   PromptInterviewRequest,
   PromptInterviewResult,
   PromptLibraryDeleteRequest,
   PromptLibraryEntry,
+  PromptLibraryExport,
+  PromptLibraryImportRequest,
+  PromptLibraryImportResult,
+  PromptLibraryRestoreRequest,
   PromptLibrarySaveRequest,
   PromptMetricReportRequest,
   PromptMetricsSummary,
@@ -237,6 +254,123 @@ export default class PromptOptimizerController extends TypertRemoteService {
     }
   }
 
+  /** Read the three-part user evaluation dataset. */
+  @Remote
+  async listEvalCases(signal: AbortSignal): Promise<PromptEvalDataset> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.listEvalCases(signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/eval-dataset-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /** Add or update one user evaluation case. */
+  @Remote
+  async saveEvalCase(request: PromptEvalCaseSaveRequest, signal: AbortSignal): Promise<PromptEvalCase> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.saveEvalCase(request, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/eval-dataset-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /** Delete one case and its recorded evaluation signals. */
+  @Remote
+  async deleteEvalCase(request: PromptEvalCaseDeleteRequest, signal: AbortSignal): Promise<void> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.deleteEvalCase(request, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/eval-dataset-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /** Run deterministic case assertions against a candidate prompt. */
+  @Remote
+  async runDeterministicEval(request: PromptEvalDeterministicRequest, signal: AbortSignal): Promise<PromptEvalSignal> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.runDeterministicEval(request, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/eval-dataset-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /** Judge one candidate against its original case for prompt quality. */
+  @Remote
+  async runPromptQualityEval(request: PromptEvalModelRequest, signal: AbortSignal): Promise<PromptEvalSignal> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.runPromptQualityEval(request, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/eval-dataset-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /** Run task cases across caller-selected model routes under a hard call budget. */
+  @Remote
+  async runEvalMatrix(request: PromptEvalMatrixRequest, signal: AbortSignal): Promise<PromptEvalMatrixResult> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.runEvalMatrix(request, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/eval-dataset-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /** Evolve a candidate through a budgeted reflection loop over the optimization split. */
+  @Remote
+  async evolveFromEval(request: PromptEvalReflectionRequest, signal: AbortSignal): Promise<PromptEvalReflectionResult> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.evolveFromEval(request, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/eval-dataset-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /** Record a human judgment for one case and candidate prompt. */
+  @Remote
+  async reportEvalHumanSignal(request: PromptEvalHumanSignalRequest, signal: AbortSignal): Promise<PromptEvalSignal> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.reportEvalHumanSignal(request, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/eval-dataset-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /** List saved human and deterministic evaluation results. */
+  @Remote
+  async listEvalSignals(signal: AbortSignal): Promise<PromptEvalSignalsResult> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.listEvalSignals(signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/eval-dataset-failed', reason, { reason }, { cause: error })
+    }
+  }
+
   /**
    * Save one adopted optimization result into the durable prompt library.
    * @param request - producing session, title, and full text.
@@ -282,6 +416,45 @@ export default class PromptOptimizerController extends TypertRemoteService {
     signal.throwIfAborted()
     try {
       await this.ctx.promptOptimizer.deletePrompt(request, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/library-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /** Create a new immutable version from an older library version. */
+  @Remote
+  async restorePrompt(request: PromptLibraryRestoreRequest, signal: AbortSignal): Promise<PromptLibraryEntry> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.restorePrompt(request, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/library-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /** Export the prompt library as a portable versioned JSON envelope. */
+  @Remote
+  async exportPromptLibrary(signal: AbortSignal): Promise<PromptLibraryExport> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.exportPromptLibrary(signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new RemoteError('prompt-optimizer/library-failed', reason, { reason }, { cause: error })
+    }
+  }
+
+  /** Import and remap one validated portable prompt-library snapshot. */
+  @Remote
+  async importPromptLibrary(request: PromptLibraryImportRequest, signal: AbortSignal): Promise<PromptLibraryImportResult> {
+    signal.throwIfAborted()
+    try {
+      return await this.ctx.promptOptimizer.importPromptLibrary(request, signal)
     } catch (error) {
       signal.throwIfAborted()
       const reason = error instanceof Error ? error.message : String(error)
