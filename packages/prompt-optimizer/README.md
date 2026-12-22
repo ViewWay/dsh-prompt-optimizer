@@ -14,6 +14,11 @@ Host service of the [dsh-prompt-optimizer](https://github.com/ViewWay/dsh-prompt
 - **Output language** follows the agent UI language; code identifiers, paths and commands stay verbatim
 - **Acceptance criteria**: mechanical criteria ship with an executable check-command template, verified under `verifyTimeoutMs`
 - **Model routing**: uses the session model by default, or an explicit `provider`/`model` pair
+- **Own evaluation dataset**: user-authored cases across optimization/validation/test splits with deterministic, model-quality, and human evaluators; scored signals persist per case and version
+- **Feedback-driven evolution**: bounded rewrite rounds over optimization-split failures, validated on the validation split after the loop
+- **Model matrix**: real-output comparison across explicit routes under a hard call budget, with per-route context-window budgets
+- **Prompt lineage**: parent/child versions, head-continuing saves, restore-as-new-head, and a validated import/export envelope
+- **Context route budgets**: per-route context-window and remaining-token estimates for the standing system prompt
 
 ## Configuration
 
