@@ -407,3 +407,11 @@ it('wraps an evidence-pack failure as the typed Remote error', async () => {
   await expect(api.runEvalPack({ sessionId: 'session-1' as never }, new AbortController().signal))
     .rejects.toMatchObject({ code: 'prompt-optimizer/eval-failed', details: { reason: 'no route' } })
 })
+
+it('accepts a plain string SessionId at the Remote wire boundary', () => {
+  const method = TYPERT_REMOTE.methods['promptOptimizer/optimize']!
+  const parameter = method.parameters[0]!
+  const request = { sessionId: 'session-1', text: '草稿' }
+  expect(parameter.codec.create().parse(request)).toEqual(request)
+  expect(parameter.strictCodec.create().parse(request)).toEqual(request)
+})

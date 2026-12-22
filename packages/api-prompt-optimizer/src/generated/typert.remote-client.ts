@@ -76,9 +76,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
 
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose scoped system prompt and working directory scope the scan.'),
+  'sessionId': z.string().readonly().describe('Session whose scoped system prompt and working directory scope the scan.'),
   'routes': z.array(z.object({
   'provider': z.string().readonly(),
   'model': z.string().readonly(),
@@ -117,9 +115,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_result$sch
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose scoped context the finding came from.'),
+  'sessionId': z.string().readonly().describe('Session whose scoped context the finding came from.'),
   'kind': z.union([z.literal("duplicate-section"), z.literal("duplicate-skill"), z.literal("stale-skill-reference")]).readonly().describe('Fixable finding kind the request targets.'),
   'subject': z.string().readonly().describe('Finding subject exactly as the scan reported it.'),
   'detail': z.string().readonly().describe('Finding detail exactly as the scan reported it.'),
@@ -141,27 +137,21 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_result$schem
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deleteEvalCase_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deleteEvalCase_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deleteEvalCase_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'id': z.string().readonly(),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deleteEvalCase_result$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deleteEvalCase_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deleteEvalCase_result$schema$value ??= z.void())
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session requesting the deletion.'),
+  'sessionId': z.string().readonly().describe('Session requesting the deletion.'),
   'id': z.string().readonly().describe('Library id of the entry to remove.'),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_result$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_result$schema$value ??= z.void())
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session that produced the round; owns the evolution log and the distill target fallback.'),
+  'sessionId': z.string().readonly().describe('Session that produced the round; owns the evolution log and the distill target fallback.'),
   'draft': z.string().readonly().describe('Complete draft text the round optimized.'),
   'optimized': z.string().readonly().describe('Complete optimized text the round produced.'),
   'clarifications': z.array(z.object({
@@ -181,9 +171,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_result$sch
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveFromEval_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveFromEval_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveFromEval_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'candidatePrompt': z.string().readonly(),
   'direction': z.union([z.literal("concise"), z.literal("detailed"), z.literal("technical"), z.literal("structured"), z.literal("acceptance")]).readonly().optional(),
   'maxRounds': z.number().readonly().optional(),
@@ -217,9 +205,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveFromEval_result$s
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session that produced the round; owns the evolution log and route fallback.'),
+  'sessionId': z.string().readonly().describe('Session that produced the round; owns the evolution log and route fallback.'),
   'role': z.string().readonly().describe('Role slug whose `<slug>.md` definition styled the round and is rewritten.'),
   'draft': z.string().readonly().describe('Complete draft text the round optimized.'),
   'optimized': z.string().readonly().describe('Complete optimized text the round produced.'),
@@ -241,9 +227,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_exportPromptLibrary_res
   'title': z.string().readonly().describe('Human-facing title.'),
   'text': z.string().readonly().describe('Stored prompt text.'),
   'createdAt': z.string().readonly().describe('ISO timestamp of the save.'),
-  'sourceSessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session that produced the entry, as provenance.'),
+  'sourceSessionId': z.string().readonly().describe('Session that produced the entry, as provenance.'),
   'promptId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Stable id shared by every version of one logical prompt. Optional for legacy rows.'),
   'parentVersionId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Previous immutable version in this lineage.'),
   'restoredFromVersionId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Version copied by a rollback-created child version.'),
@@ -255,9 +239,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_exportPromptLibrary_res
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_importPromptLibrary_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_importPromptLibrary_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_importPromptLibrary_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'payload': z.string().readonly(),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_importPromptLibrary_result$schema$value
@@ -267,9 +249,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_importPromptLibrary_res
   'title': z.string().readonly().describe('Human-facing title.'),
   'text': z.string().readonly().describe('Stored prompt text.'),
   'createdAt': z.string().readonly().describe('ISO timestamp of the save.'),
-  'sourceSessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session that produced the entry, as provenance.'),
+  'sourceSessionId': z.string().readonly().describe('Session that produced the entry, as provenance.'),
   'promptId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Stable id shared by every version of one logical prompt. Optional for legacy rows.'),
   'parentVersionId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Previous immutable version in this lineage.'),
   'restoredFromVersionId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Version copied by a rollback-created child version.'),
@@ -282,9 +262,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_importPromptLibrary_res
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose draft is being interviewed; owns the request log and route fallback.'),
+  'sessionId': z.string().readonly().describe('Session whose draft is being interviewed; owns the request log and route fallback.'),
   'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
   'language': z.string().readonly().optional().describe('Self-describing name of the language the questions must be written in (for example `中文`); absent keeps the draft\'s language.'),
   'mode': z.literal("goal").readonly().optional().describe('`goal` pins the first question to the observable definition of done (acceptance-first interview).'),
@@ -367,9 +345,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listPrompts_result$sche
   'title': z.string().readonly().describe('Human-facing title.'),
   'text': z.string().readonly().describe('Stored prompt text.'),
   'createdAt': z.string().readonly().describe('ISO timestamp of the save.'),
-  'sourceSessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session that produced the entry, as provenance.'),
+  'sourceSessionId': z.string().readonly().describe('Session that produced the entry, as provenance.'),
   'promptId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Stable id shared by every version of one logical prompt. Optional for legacy rows.'),
   'parentVersionId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Previous immutable version in this lineage.'),
   'restoredFromVersionId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Version copied by a rollback-created child version.'),
@@ -385,9 +361,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_listRoles_result$schema
 })))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
+  'sessionId': z.string().readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
   'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
   'previousAttempts': z.array(z.string()).readonly().optional().describe('Previously rejected optimized texts, oldest first; a later round must differ from every entry.'),
   'target': z.union([z.literal("draft"), z.literal("system")]).readonly().optional().describe('What the text is: `draft` (default) optimizes a chat message, `system` a standing system prompt with a critique round.'),
@@ -435,9 +409,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_result$schema 
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
+  'sessionId': z.string().readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
   'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
   'count': z.number().readonly().optional().describe('How many candidates to generate; default 3, allowed 2–4.'),
   'role': z.string().readonly().optional().describe('Role slug whose definition styles every candidate; absent for a generic rewrite.'),
@@ -495,9 +467,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_resu
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose pending inbox joins the recommendation context.'),
+  'sessionId': z.string().readonly().describe('Session whose pending inbox joins the recommendation context.'),
   'text': z.string().readonly().optional().describe('Draft text to recommend for; absent when only the inbox context applies.'),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_result$schema$value
@@ -509,9 +479,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_result$s
 })))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportEvalHumanSignal_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportEvalHumanSignal_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportEvalHumanSignal_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'caseId': z.string().readonly(),
   'promptVersionId': z.string().readonly().optional(),
   'score': z.number().readonly(),
@@ -534,9 +502,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportEvalHumanSignal_r
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session reporting the decision; recorded as provenance.'),
+  'sessionId': z.string().readonly().describe('Session reporting the decision; recorded as provenance.'),
   'kind': z.union([z.literal("declined"), z.literal("interviewed"), z.literal("clarified"), z.literal("verify-passed"), z.literal("verify-failed"), z.literal("candidates-generated"), z.literal("judge-score"), z.literal("distilled"), z.literal("evolved"), z.literal("eval-run"), z.literal("eval-win"), z.literal("adopted"), z.literal("rejected"), z.literal("decline-overridden")]).readonly().describe('One of `adopted`, `rejected`, `decline-overridden` — the only client-reportable kinds.'),
   'provider': z.string().readonly().describe('Exact provider route of the round the decision is about.'),
   'model': z.string().readonly().describe('Exact model id of the round the decision is about.'),
@@ -551,9 +517,7 @@ let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_result$schem
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_result$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_result$schema$value ??= z.void())
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_restorePrompt_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_restorePrompt_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_restorePrompt_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'versionId': z.string().readonly(),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_restorePrompt_result$schema$value
@@ -562,9 +526,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_restorePrompt_result$sc
   'title': z.string().readonly().describe('Human-facing title.'),
   'text': z.string().readonly().describe('Stored prompt text.'),
   'createdAt': z.string().readonly().describe('ISO timestamp of the save.'),
-  'sourceSessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session that produced the entry, as provenance.'),
+  'sourceSessionId': z.string().readonly().describe('Session that produced the entry, as provenance.'),
   'promptId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Stable id shared by every version of one logical prompt. Optional for legacy rows.'),
   'parentVersionId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Previous immutable version in this lineage.'),
   'restoredFromVersionId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Version copied by a rollback-created child version.'),
@@ -575,9 +537,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_restorePrompt_result$sc
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runDeterministicEval_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runDeterministicEval_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runDeterministicEval_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'caseId': z.string().readonly(),
   'candidatePrompt': z.string().readonly(),
   'promptVersionId': z.string().readonly().optional(),
@@ -598,9 +558,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runDeterministicEval_re
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalMatrix_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalMatrix_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalMatrix_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'routes': z.array(z.object({
   'provider': z.string().readonly(),
   'model': z.string().readonly(),
@@ -634,9 +592,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalMatrix_result$sc
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose route the run dispatches on; owns the request log.'),
+  'sessionId': z.string().readonly().describe('Session whose route the run dispatches on; owns the request log.'),
   'count': z.number().readonly().optional().describe('How many samples to run; default 3, allowed 1–6.'),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_result$schema$value
@@ -661,9 +617,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_result$sche
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runPromptQualityEval_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runPromptQualityEval_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runPromptQualityEval_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'caseId': z.string().readonly(),
   'candidatePrompt': z.string().readonly(),
   'promptVersionId': z.string().readonly().optional(),
@@ -684,9 +638,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runPromptQualityEval_re
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_saveEvalCase_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_saveEvalCase_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_saveEvalCase_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'id': z.string().readonly().optional(),
   'title': z.string().readonly(),
   'prompt': z.string().readonly(),
@@ -711,9 +663,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_saveEvalCase_result$sch
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session that produced the entry; recorded as provenance.'),
+  'sessionId': z.string().readonly().describe('Session that produced the entry; recorded as provenance.'),
   'title': z.string().readonly().describe('Human-facing library title; non-empty.'),
   'text': z.string().readonly().describe('Complete optimized text to store; non-empty.'),
   'promptId': z.string().readonly().optional().describe('Existing logical prompt id when this save creates a child version.'),
@@ -729,9 +679,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_result$schem
   'title': z.string().readonly().describe('Human-facing title.'),
   'text': z.string().readonly().describe('Stored prompt text.'),
   'createdAt': z.string().readonly().describe('ISO timestamp of the save.'),
-  'sourceSessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session that produced the entry, as provenance.'),
+  'sourceSessionId': z.string().readonly().describe('Session that produced the entry, as provenance.'),
   'promptId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Stable id shared by every version of one logical prompt. Optional for legacy rows.'),
   'parentVersionId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Previous immutable version in this lineage.'),
   'restoredFromVersionId': z.union([z.undefined(), z.string()]).readonly().optional().describe('Version copied by a rollback-created child version.'),
@@ -742,9 +690,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_result$schem
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0$schema$value ??= z.object({
-  'sessionId': z.intersection(z.string(), z.object({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose workspace the command runs in; owns the verify log.'),
+  'sessionId': z.string().readonly().describe('Session whose workspace the command runs in; owns the verify log.'),
   'criterion': z.string().readonly().describe('Criterion statement the command verifies, for the log record.'),
   'command': z.string().readonly().describe('Fully substituted check command to execute.'),
 }))
@@ -758,9 +704,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_result$schema = 
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose scoped system prompt and working directory scope the scan.'),
+  'sessionId': z.string().readonly().describe('Session whose scoped system prompt and working directory scope the scan.'),
   'routes': z.array(z.strictObject({
   'provider': z.string().readonly(),
   'model': z.string().readonly(),
@@ -768,9 +712,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextCheck_parameter_
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose scoped context the finding came from.'),
+  'sessionId': z.string().readonly().describe('Session whose scoped context the finding came from.'),
   'kind': z.union([z.literal("duplicate-section"), z.literal("duplicate-skill"), z.literal("stale-skill-reference")]).readonly().describe('Fixable finding kind the request targets.'),
   'subject': z.string().readonly().describe('Finding subject exactly as the scan reported it.'),
   'detail': z.string().readonly().describe('Finding detail exactly as the scan reported it.'),
@@ -778,23 +720,17 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_contextFix_parameter_0_
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deleteEvalCase_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deleteEvalCase_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deleteEvalCase_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'id': z.string().readonly(),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_deletePrompt_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session requesting the deletion.'),
+  'sessionId': z.string().readonly().describe('Session requesting the deletion.'),
   'id': z.string().readonly().describe('Library id of the entry to remove.'),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session that produced the round; owns the evolution log and the distill target fallback.'),
+  'sessionId': z.string().readonly().describe('Session that produced the round; owns the evolution log and the distill target fallback.'),
   'draft': z.string().readonly().describe('Complete draft text the round optimized.'),
   'optimized': z.string().readonly().describe('Complete optimized text the round produced.'),
   'clarifications': z.array(z.strictObject({
@@ -806,9 +742,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_distillSkill_parameter_
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveFromEval_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveFromEval_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveFromEval_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'candidatePrompt': z.string().readonly(),
   'direction': z.union([z.literal("concise"), z.literal("detailed"), z.literal("technical"), z.literal("structured"), z.literal("acceptance")]).readonly().optional(),
   'maxRounds': z.number().readonly().optional(),
@@ -816,9 +750,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveFromEval_paramete
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session that produced the round; owns the evolution log and route fallback.'),
+  'sessionId': z.string().readonly().describe('Session that produced the round; owns the evolution log and route fallback.'),
   'role': z.string().readonly().describe('Role slug whose `<slug>.md` definition styled the round and is rewritten.'),
   'draft': z.string().readonly().describe('Complete draft text the round optimized.'),
   'optimized': z.string().readonly().describe('Complete optimized text the round produced.'),
@@ -826,25 +758,19 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_evolveRole_parameter_0_
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_importPromptLibrary_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_importPromptLibrary_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_importPromptLibrary_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'payload': z.string().readonly(),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_interview_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose draft is being interviewed; owns the request log and route fallback.'),
+  'sessionId': z.string().readonly().describe('Session whose draft is being interviewed; owns the request log and route fallback.'),
   'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
   'language': z.string().readonly().optional().describe('Self-describing name of the language the questions must be written in (for example `中文`); absent keeps the draft\'s language.'),
   'mode': z.literal("goal").readonly().optional().describe('`goal` pins the first question to the observable definition of done (acceptance-first interview).'),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
+  'sessionId': z.string().readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
   'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
   'previousAttempts': z.array(z.string()).readonly().optional().describe('Previously rejected optimized texts, oldest first; a later round must differ from every entry.'),
   'target': z.union([z.literal("draft"), z.literal("system")]).readonly().optional().describe('What the text is: `draft` (default) optimizes a chat message, `system` a standing system prompt with a critique round.'),
@@ -860,9 +786,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimize_parameter_0_st
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
+  'sessionId': z.string().readonly().describe('Session whose draft is being optimized; owns the request log and route fallback.'),
   'text': z.string().readonly().describe('Complete current draft text, exactly as the composer holds it.'),
   'count': z.number().readonly().optional().describe('How many candidates to generate; default 3, allowed 2–4.'),
   'role': z.string().readonly().optional().describe('Role slug whose definition styles every candidate; absent for a generic rewrite.'),
@@ -877,16 +801,12 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_optimizeCandidates_para
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_recommendRoles_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose pending inbox joins the recommendation context.'),
+  'sessionId': z.string().readonly().describe('Session whose pending inbox joins the recommendation context.'),
   'text': z.string().readonly().optional().describe('Draft text to recommend for; absent when only the inbox context applies.'),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportEvalHumanSignal_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportEvalHumanSignal_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportEvalHumanSignal_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'caseId': z.string().readonly(),
   'promptVersionId': z.string().readonly().optional(),
   'score': z.number().readonly(),
@@ -895,9 +815,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportEvalHumanSignal_p
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session reporting the decision; recorded as provenance.'),
+  'sessionId': z.string().readonly().describe('Session reporting the decision; recorded as provenance.'),
   'kind': z.union([z.literal("declined"), z.literal("interviewed"), z.literal("clarified"), z.literal("verify-passed"), z.literal("verify-failed"), z.literal("candidates-generated"), z.literal("judge-score"), z.literal("distilled"), z.literal("evolved"), z.literal("eval-run"), z.literal("eval-win"), z.literal("adopted"), z.literal("rejected"), z.literal("decline-overridden")]).readonly().describe('One of `adopted`, `rejected`, `decline-overridden` — the only client-reportable kinds.'),
   'provider': z.string().readonly().describe('Exact provider route of the round the decision is about.'),
   'model': z.string().readonly().describe('Exact model id of the round the decision is about.'),
@@ -910,25 +828,19 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_reportMetric_parameter_
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_restorePrompt_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_restorePrompt_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_restorePrompt_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'versionId': z.string().readonly(),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runDeterministicEval_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runDeterministicEval_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runDeterministicEval_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'caseId': z.string().readonly(),
   'candidatePrompt': z.string().readonly(),
   'promptVersionId': z.string().readonly().optional(),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalMatrix_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalMatrix_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalMatrix_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'routes': z.array(z.strictObject({
   'provider': z.string().readonly(),
   'model': z.string().readonly(),
@@ -941,25 +853,19 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalMatrix_parameter
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runEvalPack_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose route the run dispatches on; owns the request log.'),
+  'sessionId': z.string().readonly().describe('Session whose route the run dispatches on; owns the request log.'),
   'count': z.number().readonly().optional().describe('How many samples to run; default 3, allowed 1–6.'),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runPromptQualityEval_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runPromptQualityEval_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_runPromptQualityEval_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'caseId': z.string().readonly(),
   'candidatePrompt': z.string().readonly(),
   'promptVersionId': z.string().readonly().optional(),
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_saveEvalCase_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_saveEvalCase_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_saveEvalCase_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly(),
+  'sessionId': z.string().readonly(),
   'id': z.string().readonly().optional(),
   'title': z.string().readonly(),
   'prompt': z.string().readonly(),
@@ -971,9 +877,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_saveEvalCase_parameter_
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session that produced the entry; recorded as provenance.'),
+  'sessionId': z.string().readonly().describe('Session that produced the entry; recorded as provenance.'),
   'title': z.string().readonly().describe('Human-facing library title; non-empty.'),
   'text': z.string().readonly().describe('Complete optimized text to store; non-empty.'),
   'promptId': z.string().readonly().optional().describe('Existing logical prompt id when this save creates a child version.'),
@@ -985,9 +889,7 @@ const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_savePrompt_parameter_0_
 }))
 let _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0_strict$schema$value
 const _yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0_strict$schema = () => (_yimiliya_dsh_api_prompt_optimizer_promptOptimizer_verify_parameter_0_strict$schema$value ??= z.strictObject({
-  'sessionId': z.intersection(z.string(), z.strictObject({
-  '__brand': z.literal("SessionId").readonly(),
-})).readonly().describe('Session whose workspace the command runs in; owns the verify log.'),
+  'sessionId': z.string().readonly().describe('Session whose workspace the command runs in; owns the verify log.'),
   'criterion': z.string().readonly().describe('Criterion statement the command verifies, for the log record.'),
   'command': z.string().readonly().describe('Fully substituted check command to execute.'),
 }))
