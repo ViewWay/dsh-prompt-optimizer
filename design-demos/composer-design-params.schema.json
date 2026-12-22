@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dsh-prompt-optimizer.composer-design.v1",
+  "title": "DSH composer · design parameters exported by design-demos/composer-tuner",
+  "type": "object",
+  "required": ["schema"],
+  "properties": {
+    "schema": { "const": "dsh-prompt-optimizer.composer-design.v1" },
+    "layout": {
+      "type": "string", "enum": ["inline", "shelf", "focus"], "default": "inline",
+      "$comment": "Composer geometry. Owned by the composer host (conversation.composer slot), not by the plugin."
+    },
+    "theme": { "type": "string", "enum": ["light", "dark", "paper"], "default": "dark" },
+    "roleMode": {
+      "type": "string", "enum": ["all", "current", "scroll"], "default": "all",
+      "$comment": "How RoleRecommendations renders chips: many chips / current + count / horizontal scroll."
+    },
+    "visibleRoles": { "type": "integer", "minimum": 1, "maximum": 8, "default": 3 },
+    "actionDensity": { "type": "string", "enum": ["compact", "full"], "default": "full" },
+    "buttonSize": { "type": "integer", "minimum": 28, "maximum": 40, "default": 32 },
+    "chipHeight": { "type": "integer", "minimum": 24, "maximum": 36, "default": 28 },
+    "spacing": { "type": "integer", "minimum": 4, "maximum": 14, "default": 12 },
+    "radius": { "type": "integer", "minimum": 6, "maximum": 28, "default": 26 },
+    "fontSize": { "type": "integer", "minimum": 14, "maximum": 18, "default": 16 },
+    "composerWidth": { "type": "integer", "minimum": 35, "maximum": 100, "default": 100, "$comment": "Preview-only simulator; not a host setting." },
+    "showMetrics": { "type": "boolean", "default": false },
+
+    "proactiveRecommend": {
+      "type": "boolean", "default": true,
+      "$comment": "PROPOSAL → PromptOptimizerSettings.recommend.enabled. Today RoleRecommendations.tsx always calls recommendRoles() when the draft is non-empty."
+    },
+    "recDelay": {
+      "type": "integer", "enum": [0, 400, 800], "default": 400,
+      "$comment": "PROPOSAL → PromptOptimizerSettings.recommend.debounceMs. Today the client fires on every draft change with no debounce."
+    },
+    "recPlacement": { "type": "string", "enum": ["float", "inline"], "default": "float" },
+    "recLimit": {
+      "type": "integer", "minimum": 1, "maximum": 3, "default": 3,
+      "$comment": "PROPOSAL → PromptOptimizerSettings.recommend.limit (client-side slice of the ranked list)."
+    },
+    "recThreshold": {
+      "type": "integer", "minimum": 30, "maximum": 90, "multipleOf": 5, "default": 50,
+      "$comment": "PROPOSAL → PromptOptimizerSettings.recommend.minScore, as a percentage of the host's PromptRoleRecommendation score."
+    },
+    "ghostComplete": { "type": "boolean", "default": true, "$comment": "PROPOSAL → PromptOptimizerSettings.complete.enabled. No host counterpart yet." },
+    "ghostDelay": { "type": "integer", "enum": [0, 400, 800], "default": 0, "$comment": "PROPOSAL → PromptOptimizerSettings.complete.debounceMs." }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSH 输入栏 · 交互调参原型</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="composer-tuner.css">
+</head>
+<body>
+<div class="app">
+<header class="top">
+  <div>
+    <h1>调到满意，再把参数<em>发回来</em></h1>
+    <p>预览是<b>活的输入栏</b>：可以直接打字、点选角色、挂附件、按发送看状态流转；左侧改任何参数都会<b>即时动画生效</b>。顶部预设一键切换尺寸，宽度滑杆可<b>模拟窄屏</b>而不必缩放窗口。</p>
+  </div>
+  <span class="prototype-tag"><i></i>LOCAL PROTOTYPE · NO SAVE</span>
+</header>
+
+<div class="work">
+  <!-- ============ control deck ============ -->
+  <aside class="panel controls" aria-label="调整面板">
+    <div class="deck-head"><h2>调整面板</h2><button class="reset" id="reset">恢复初始值</button></div>
+
+    <div class="group presets"><div class="label"><span>尺寸预设</span><span class="value" id="presetLabel">标准</span></div>
+      <div class="segmented" role="group" aria-label="尺寸预设">
+        <button data-preset="compact" aria-pressed="false">紧凑</button>
+        <button data-preset="standard" aria-pressed="true">标准</button>
+        <button data-preset="roomy" aria-pressed="false">宽松</button>
+      </div>
+    </div>
+
+    <div class="group"><div class="label"><span>布局</span><span class="value" id="layoutLabel">并列工具轨</span></div>
+      <div class="segmented" role="group" aria-label="布局">
+        <button data-key="layout" data-value="inline" aria-pressed="true">并列</button>
+        <button data-key="layout" data-value="shelf" aria-pressed="false">推荐架</button>
+        <button data-key="layout" data-value="focus" aria-pressed="false">焦点</button>
+      </div>
+    </div>
+
+    <div class="group"><label class="label" for="theme"><span>外观</span><span class="value" id="themeLabel">浅色</span></label>
+      <select class="select" id="theme" data-key="theme">
+        <option value="light">浅色 · 贴近现有界面</option>
+        <option value="dark" selected>深色 · 工作台</option>
+        <option value="paper">暖灰 · 柔和纸感</option>
+      </select>
+    </div>
+
+    <div class="group"><label class="label" for="composerWidth"><span>输入栏宽度</span><span class="value"><b id="composerWidthValue">100</b> %</span></label>
+      <div class="range-row"><input id="composerWidth" data-key="composerWidth" type="range" min="35" max="100" step="1" value="100"><span class="range-value">35–100 · 模拟窄屏</span></div>
+    </div>
+
+    <div class="group"><div class="label"><span>角色推荐呈现</span><span class="value" id="roleModeLabel">多枚标签</span></div>
+      <div class="segmented" role="group" aria-label="角色呈现">
+        <button data-key="roleMode" data-value="all" aria-pressed="true">多枚标签</button>
+        <button data-key="roleMode" data-value="current" aria-pressed="false">当前 + 数量</button>
+        <button data-key="roleMode" data-value="scroll" aria-pressed="false">横向滚动</button>
+      </div>
+    </div>
+
+    <div class="group"><div class="label"><span>插件主动推荐</span><span class="value"><span id="recSummary">角色 + 补全</span> · <span id="placementLabel">浮层</span></span></div>
+      <label class="check-row sub" for="proactive"><span>输入时推荐角色</span>
+        <input class="switch" id="proactive" data-key="proactiveRecommend" type="checkbox" checked role="switch" aria-checked="true">
+        <span class="switch" aria-hidden="true" aria-checked="true"></span>
+      </label>
+      <label class="check-row sub" for="ghost"><span>行内补全 · Tab 采纳</span>
+        <input class="switch" id="ghost" data-key="ghostComplete" type="checkbox" checked role="switch" aria-checked="true">
+        <span class="switch" aria-hidden="true" aria-checked="true"></span>
+      </label>
+      <label class="sub-label" for="recDelay">推荐时机（停止输入后）</label>
+      <select class="select" id="recDelay" data-key="recDelay">
+        <option value="0">立即 · 每次按键</option>
+        <option value="400" selected>停顿 400 ms</option>
+        <option value="800">停顿 800 ms</option>
+      </select>
+      <label class="sub-label" for="ghostDelay">补全时机（独立于推荐）</label>
+      <select class="select" id="ghostDelay" data-key="ghostDelay">
+        <option value="0" selected>立即 · 每次按键</option>
+        <option value="400">停顿 400 ms</option>
+        <option value="800">停顿 800 ms</option>
+      </select>
+      <div class="sub-label">推荐卡片位置</div>
+      <div class="segmented two" role="group" aria-label="推荐卡片位置">
+        <button data-key="recPlacement" data-value="float" aria-pressed="true">浮在输入框上方</button>
+        <button data-key="recPlacement" data-value="inline" aria-pressed="false">内嵌输入框内</button>
+      </div>
+      <label class="sub-label" for="recLimit"><span>最多推荐条数</span><span class="value" id="recLimitValue">3 条</span></label>
+      <div class="range-row"><input id="recLimit" data-key="recLimit" type="range" min="1" max="3" step="1" value="3"><span class="range-value">1–3</span></div>
+      <label class="sub-label" for="recThreshold"><span>置信度阈值</span><span class="value" id="recThresholdValue">50%</span></label>
+      <div class="range-row"><input id="recThreshold" data-key="recThreshold" type="range" min="30" max="90" step="5" value="50"><span class="range-value">30–90 · 低于不弹</span></div>
+    </div>
+
+    <div class="group"><label class="label" for="visibleRoles"><span>可见角色数</span><span class="value" id="visibleRolesValue">3 个</span></label>
+      <div class="range-row"><input id="visibleRoles" data-key="visibleRoles" type="range" min="1" max="8" step="1" value="3"><span class="range-value">1–8</span></div>
+    </div>
+
+    <div class="group"><div class="label"><span>操作按钮密度</span><span class="value" id="densityLabel">精简</span></div>
+      <div class="segmented two" role="group" aria-label="操作密度">
+        <button data-key="actionDensity" data-value="compact" aria-pressed="false">精简</button>
+        <button data-key="actionDensity" data-value="full" aria-pressed="true">完整</button>
+      </div>
+    </div>
+
+    <div class="group"><label class="label" for="buttonSize"><span>圆形按钮直径</span><span class="value"><b id="buttonSizeValue">32</b> px</span></label>
+      <div class="range-row"><input id="buttonSize" data-key="buttonSize" type="range" min="28" max="40" step="1" value="32"><span class="range-value">28–40</span></div>
+    </div>
+
+    <div class="group"><label class="label" for="chipHeight"><span>标签高度</span><span class="value"><b id="chipHeightValue">28</b> px</span></label>
+      <div class="range-row"><input id="chipHeight" data-key="chipHeight" type="range" min="24" max="36" step="1" value="28"><span class="range-value">24–36</span></div>
+    </div>
+
+    <div class="group"><label class="label" for="spacing"><span>控件间距</span><span class="value"><b id="spacingValue">8</b> px</span></label>
+      <div class="range-row"><input id="spacing" data-key="spacing" type="range" min="4" max="14" step="1" value="12"><span class="range-value">4–14</span></div>
+    </div>
+
+    <div class="group"><label class="label" for="radius"><span>输入框圆角</span><span class="value"><b id="radiusValue">18</b> px</span></label>
+      <div class="range-row"><input id="radius" data-key="radius" type="range" min="6" max="28" step="1" value="26"><span class="range-value">6–28</span></div>
+    </div>
+
+    <div class="group"><label class="label" for="fontSize"><span>输入字号</span><span class="value"><b id="fontSizeValue">16</b> px</span></label>
+      <div class="range-row"><input id="fontSize" data-key="fontSize" type="range" min="14" max="18" step="1" value="16"><span class="range-value">14–18</span></div>
+    </div>
+
+    <div class="group"><label class="check-row" for="metrics"><span>显示状态信息行</span>
+      <input class="switch" id="metrics" data-key="showMetrics" type="checkbox" role="switch" aria-checked="false">
+      <span class="switch" id="metricsKnob" aria-hidden="true" aria-checked="false"></span>
+    </label></div>
+  </aside>
+
+  <!-- ============ live preview ============ -->
+  <main>
+  <section class="panel preview" id="preview">
+    <div class="preview-head">
+      <div><h2>实时预览 — 可以直接操作</h2><p id="summary">并列工具轨 · 浅色 · 多枚标签</p></div>
+      <span class="screen-size" id="screenLabel">输入栏 100% · 深色空会话</span>
+    </div>
+    <div class="chat theme-dark" id="chat">
+      <div class="hero-title"><strong>探索未知之境</strong><span>预览版</span></div>
+      <div class="msgs" id="msgs">
+      </div>
+      <div class="composer layout-inline" id="composer">
+        <div class="popover" id="attachPop" role="menu">
+          <button data-file="mitnc-审计笔记.md"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/></svg>mitnc-审计笔记.md</button>
+          <button data-file="证书截图.png"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><circle cx="5.5" cy="6" r="1.4"/><path d="M2 12l4-4 3 3 2.5-2.5L14.5 11"/></svg>证书截图.png</button>
+          <button data-file="抓包记录.har"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.5 3h11M2.5 6.5h11M2.5 10h7M2.5 13.5h4"/></svg>抓包记录.har</button>
+        </div>
+        <div class="compose-input" id="input" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="继续输入，或点击左侧 + 添加附件…">给项目的 README 增加一个安装章节，用中文写，包含 npm 安装命令、配置说明和一张截图示例，最后加一句常见问题。</div>
+        <div class="attachments" id="attachments"></div>
+
+        <div class="recommend" id="recommend" role="status" aria-live="polite">
+          <div class="rec-head"><span class="rec-dot"></span>插件建议 · 根据当前输入推荐视角<span class="rec-hint">Esc 忽略全部</span></div>
+          <div id="recList"></div>
+        </div>
+
+        <div class="picker" id="picker" role="dialog" aria-label="选择角色">
+          <div class="picker-head"><input id="pickerSearch" placeholder="搜索角色或能力…" autocomplete="off"><button class="pk-close" id="pickerClose" aria-label="关闭">×</button></div>
+          <div class="picker-list" id="pickerList"></div>
+          <div class="picker-foot">↑↓ 移动 · Enter 确认 · Esc 关闭</div>
+        </div>
+
+        <div class="role-shelf"><span class="focus-label">建议角色</span><div class="roles" id="shelfRoles"></div><button class="link-btn" data-open-picker>全部角色 ⌄</button></div>
+
+        <div class="tool-row">
+          <div class="tools-left">
+            <button class="btn" id="attachBtn" aria-label="添加附件" title="添加附件"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+            <span class="mode" id="modeBtn" title="切换工作模式"><svg class="icon mode-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.7 13 3.6v3.7c0 3.1-2 5.5-5 7-3-1.5-5-3.9-5-7V3.6L8 1.7Z"/><path d="m5.7 7.8 1.5 1.5 3.2-3.2"/></svg><span>工作区内修改</span><svg class="icon chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></span>
+            <div class="roles" id="inlineRoles"></div>
+          </div>
+          <div class="actions" id="actions"></div>
+        </div>
+
+        <div class="focus-row"><span class="focus-label">当前视角</span><div class="roles" id="focusRoles"></div><button class="link-btn" data-open-picker>更换</button></div>
+      </div>
+      <div class="metrics" id="metricsRow"><span id="tokRate">◴ 19 tok/s</span><span>·</span><span>缓存命中 <b id="cachePct">13%</b></span><span class="metricbar"><i id="cacheBar"></i></span></div>
+    </div>
+  </section>
+
+  <!-- ============ JSON output ============ -->
+  <section class="panel output">
+    <div class="output-head"><h2>可回贴参数</h2>
+      <div class="output-actions">
+        <button class="secondary" id="download">下载 JSON</button>
+        <button class="primary" id="copy">复制参数</button>
+      </div>
+    </div>
+    <textarea class="json" id="json" readonly spellcheck="false" aria-label="当前参数 JSON"></textarea>
+    <p class="hint">预览里 <span class="key">Enter</span> 发送、<span class="key">Shift</span>+<span class="key">Enter</span> 换行、<span class="key">Tab</span> 采纳灰色补全、<span class="key">Esc</span> 关闭浮层 / 忽略推荐。按「复制参数」后回到对话直接粘贴；JSON 需要你自己粘贴回本对话，不会自动发送。字段定义见 <code>composer-design-params.schema.json</code>。</p>
+    <details class="import">
+      <summary>导入参数（把之前导出的 JSON 粘回来）</summary>
+      <textarea class="json import-box" id="importBox" spellcheck="false" placeholder='{"schema":"dsh-prompt-optimizer.composer-design.v1", …}' aria-label="待导入的参数 JSON"></textarea>
+      <div class="import-actions"><span class="hint-inline">按 schema 校验：未知字段 / 类型不符会拒绝，不改动当前参数。</span><button class="primary" id="importBtn">校验并应用</button></div>
+    </details>
+  </section>
+
+  <section class="panel output">
+    <div class="output-head"><h2>推荐事件记录</h2>
+      <div class="output-actions"><button class="secondary" id="clearLog">清空记录</button></div>
+    </div>
+    <ol class="reclog" id="recLog" aria-live="polite"></ol>
+    <p class="hint">左侧是插件侧的决策轨迹：何时推荐了谁、用户采用了 / 忽略了什么、行内补全是否被 Tab 采纳。用来对照「推荐是否出现得及时、是否打扰」。</p>
+  </section>
+  </main>
+</div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">参数已复制，回到对话粘贴即可。</div>
+
+<script src="composer-tuner.js"></script>
+</body>
+</html>
