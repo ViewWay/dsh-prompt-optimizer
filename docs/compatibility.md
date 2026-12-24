@@ -6,15 +6,15 @@ This file is the single source of truth for supported harness baselines and pinn
 
 | Dependency | Baseline | Notes |
 | --- | --- | --- |
-| `@deepseek-ai/dsh-*` | `0.3.0-rc.4` | npm `next` tag when bumped; earlier versions, `0.3.0-rc.1`–`rc.3` included, are unverified |
-| `@deepseek-ai/cordis` | `4.2.1` | peer + dev dependency in the host, api and client packages |
+| `@deepseek-ai/dsh-*` | `0.4.0-alpha.1` | npm `alpha` tag; earlier versions, the 0.3.x line included, stay covered by the `engines.dsh` floor below but are no longer the verified build baseline |
+| `@deepseek-ai/cordis` | `4.2.2-alpha.3` | peer + dev dependency in the host, api and client packages; 0.4.0-alpha.1 harness packages declare `~4.2.2-alpha.3` |
 | `zod` | `4.6.7` | pinned; 4.6.x verified against the full gate (lib/types interop holds; `>=4.6.6` fixes GHSA-mrhx-c7xc-m3w5) |
 
 ## Runtime compatibility range
 
-Every publishable package declares `engines.dsh` — currently `>=0.3.0-rc.4 <0.4.0-0`. The harness plugin gate evaluates an `engines.dsh` range on its own, with `semver.satisfies(runtime, range, { includePrerelease: true })`, and then ignores the exact `@deepseek-ai/dsh-*` peer pins, so one release installs and activates across the 0.3.x line (prereleases included) without a plugin release per rc. The peer pins stay exact on purpose: they record the version each release is built and typechecked against; pnpm may still print peer warnings on newer runtimes, which are cosmetic. `.github/workflows/canary.yml` runs the full gate against the newest published harness weekly and opens an issue on failure; that issue is the signal to cut an adapted release.
+Every publishable package declares `engines.dsh` — currently `>=0.3.0-rc.4 <0.5.0-0`. The harness plugin gate evaluates an `engines.dsh` range on its own, with `semver.satisfies(runtime, range, { includePrerelease: true })`, and then ignores the exact `@deepseek-ai/dsh-*` peer pins, so one release installs and activates across the verified 0.3.x line and the 0.4.0 prerelease line (verified at `0.4.0-alpha.1`) without a plugin release per rc or alpha. The peer pins stay exact on purpose: they record the version each release is built and typechecked against; pnpm may still print peer warnings on other runtimes, which are cosmetic. `.github/workflows/canary.yml` runs the full gate against the newest published harness weekly and opens an issue on failure; that issue is the signal to cut an adapted release.
 
-The ceiling carries a `-0` prerelease bound on purpose. `includePrerelease` makes a plain `<0.3.0` admit `0.3.0-rc.4` (and every `0.2.3-alpha.x`), which is how 1.0.3–1.0.5 passed the gate on a runtime they could not load; `<0.4.0-0` rejects the whole 0.4.0 prerelease line.
+The ceiling carries a `-0` prerelease bound on purpose. `includePrerelease` makes a plain `<0.4.0` admit `0.4.0-alpha.1` (and every `0.3.0-rc.x`), which is how 1.0.3–1.0.5 passed the gate on a runtime they could not load; `<0.5.0-0` rejects the whole 0.5.0 prerelease line while admitting the verified 0.4.0 alphas and any future 0.4.x stable.
 
 The floor is `0.3.0-rc.4`. 0.3.0 moved `appendPluginRecord`, `pluginRecordOf` and the `SessionStore` from `@deepseek-ai/dsh-session` to the new `@deepseek-ai/dsh-session-store` (the move landed in the 0.2.3 line), and a static import of the old location fails at module link time: the host service never registers and the gateway answers `active Service "promptOptimizerController" is unavailable`. Runtimes on the 0.2.x line stay on plugin 1.0.5.
 
@@ -28,7 +28,7 @@ The floor is `0.3.0-rc.4`. 0.3.0 moved `appendPluginRecord`, `pluginRecordOf` an
 
 ## Client tests
 
-The client (jsdom) test project resolves `@deepseek-ai/*` modules through a deepseek-harness checkout's `tsconfig.base.json` paths map (default sibling `../deepseek-harness-latest`, or `DSH_HARNESS_ROOT`). CI clones the harness at tag `dsh-v0.3.0-rc.4`, installs its dependencies, and runs the suite against it. When bumping the baseline tag, update:
+The client (jsdom) test project resolves `@deepseek-ai/*` modules through a deepseek-harness checkout's `tsconfig.base.json` paths map (default sibling `../deepseek-harness-latest`, or `DSH_HARNESS_ROOT`). CI clones the harness at tag `dsh-v0.4.0-alpha.1`, installs its dependencies, and runs the suite against it. When bumping the baseline tag, update:
 
 1. the peer/dev dependency versions in `packages/*/package.json`,
 2. the clone tag in `.github/workflows/ci.yml` and `.github/workflows/release.yml`,
